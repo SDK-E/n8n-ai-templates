@@ -33,6 +33,6 @@ If you change a template, also import it into a real n8n instance and run it onc
 
 ## Releases
 
-Maintainers move the **Unreleased** notes in `CHANGELOG.md` under a new version and push a `vX.Y.Z` tag. The release workflow runs the checks and attaches the workflows to a GitHub release.
+Maintainers move the **Unreleased** notes in `CHANGELOG.md` under a new version then publish a GitHub release with a new `vX.Y.Z` tag and those notes. The release workflow runs the checks and attaches the workflows to it.
 
 By contributing, you agree that your contributions are licensed under the MIT licence.
