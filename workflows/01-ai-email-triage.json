@@ -1,0 +1,275 @@
+{
+  "name": "AI email triage (IMAP)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## AI email triage\nReads new emails from any IMAP mailbox, asks the model for a category, urgency, one-line summary and a draft reply, then emails you an alert for urgent ones.\n\n**Setup:** IMAP, SMTP and Anthropic credentials; edit **Settings**. Swap the model node for any chat model.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 260,
+        "width": 520
+      },
+      "id": "30bb7011-ca3f-5d4f-9338-135093a47545",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "mailbox": "INBOX",
+        "postProcessAction": "nothing",
+        "options": {}
+      },
+      "id": "26513a18-b50b-51bb-817a-8e8584435ba0",
+      "name": "New email",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "credentials": {
+        "imap": {
+          "id": "",
+          "name": "IMAP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e5dbb9b4-26b8-57b2-89e8-d42ada7bf283",
+              "name": "alert_from",
+              "value": "n8n@example.com",
+              "type": "string"
+            },
+            {
+              "id": "7388f20d-86e7-598c-98a6-495ad78b604d",
+              "name": "alert_to",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "9151258d-d503-571f-b79c-bd693eb1f46c",
+              "name": "categories",
+              "value": "sales lead, customer support, invoice or payment, partner, newsletter, spam, other",
+              "type": "string"
+            },
+            {
+              "id": "65fdf95c-b5f6-5d93-86b4-15250da96a32",
+              "name": "language",
+              "value": "English",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "73caea92-bfba-5ecf-acdc-2d13f267d70f",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Classify this email. Categories: {{ $('Settings').first().json.categories }}. Write the summary in {{ $('Settings').first().json.language }}.\n\nFrom: {{ $('New email').item.json.from }}\nSubject: {{ $('New email').item.json.subject }}\n\n{{ ($('New email').item.json.textPlain || $('New email').item.json.textHtml || '').slice(0, 6000) }}",
+        "hasOutputParser": true
+      },
+      "id": "451d9aaa-8487-585b-808a-6a4339c8190b",
+      "name": "Classify email",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 1500
+        }
+      },
+      "id": "2124e623-8958-5cc1-a6b3-1f5f11b7ccf8",
+      "name": "Classify email model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        480,
+        520
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"category\": {\n      \"type\": \"string\",\n      \"description\": \"One of the categories given\"\n    },\n    \"urgent\": {\n      \"type\": \"boolean\",\n      \"description\": \"Needs an answer today\"\n    },\n    \"summary\": {\n      \"type\": \"string\",\n      \"description\": \"One sentence\"\n    },\n    \"reply_draft\": {\n      \"type\": \"string\",\n      \"description\": \"Short, polite reply in the email's language; empty for spam or newsletters\"\n    }\n  },\n  \"required\": [\n    \"category\",\n    \"urgent\",\n    \"summary\",\n    \"reply_draft\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      "id": "500d7af1-540c-5027-b16e-db0927180280",
+      "name": "Classify email format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        680,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "68718624-f850-5323-80ce-8e0adf7181b8",
+              "leftValue": "={{ $json.output.urgent }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "68718624-f850-5323-80ce-8e0adf7181b8",
+      "name": "Urgent?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.alert_from }}",
+        "toEmail": "={{ $('Settings').first().json.alert_to }}",
+        "subject": "=Urgent {{ $json.output.category }}: {{ $('New email').item.json.subject }}",
+        "emailFormat": "html",
+        "html": "=<p><b>From:</b> {{ $('New email').item.json.from }}<br><b>Summary:</b> {{ $json.output.summary }}</p><p><b>Draft reply:</b></p><pre style='white-space:pre-wrap'>{{ $json.output.reply_draft }}</pre>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "ef730f9a-a683-53be-bf7d-9327569c37b2",
+      "name": "Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Classify email model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Classify email",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify email format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Classify email",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New email": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Classify email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify email": {
+      "main": [
+        [
+          {
+            "node": "Urgent?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Urgent?": {
+      "main": [
+        [
+          {
+            "node": "Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [],
+  "pinData": {}
+}

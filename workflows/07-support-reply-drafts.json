@@ -1,0 +1,246 @@
+{
+  "name": "AI support reply drafts from a web form",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Support reply drafts\nYour support form posts JSON (`name`, `email`, `message`) to the webhook. The model answers from YOUR FAQ only, flags what it can't answer, and emails the draft to your team to review and send. Nothing is sent to the customer automatically.\n\n**Setup:** SMTP and Anthropic credentials; paste your FAQ in **Settings**.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 260,
+        "width": 520
+      },
+      "id": "dd471735-eecc-5b5a-a5ba-1bf24f7ed705",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support-draft",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "bd006791-a429-5b09-9155-9a78a03326d4",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "920a8558-8635-5eea-a611-02908ca19439"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "95d1d9af-e993-5564-87f3-d968895b0f60",
+              "name": "alert_from",
+              "value": "n8n@example.com",
+              "type": "string"
+            },
+            {
+              "id": "8edf0855-3200-5417-8170-fb01ec6c6a40",
+              "name": "alert_to",
+              "value": "support@example.com",
+              "type": "string"
+            },
+            {
+              "id": "d0264974-d7fb-5eec-b379-56ff455c972a",
+              "name": "faq",
+              "value": "Q: What are your opening hours? A: Monday to Friday, 9:00 to 18:00.\nQ: How do I get an invoice copy? A: From your account, page Billing.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "dfd9df31-6ca8-58ea-b4ee-003357f61991",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Our FAQ:\n{{ $('Settings').first().json.faq }}\n\nCustomer {{ $('Webhook').item.json.body.name }} wrote:\n{{ $('Webhook').item.json.body.message }}\n\nUse only facts from the FAQ.",
+        "hasOutputParser": true
+      },
+      "id": "3d46899e-6d75-5f0a-bc3f-b47a39d28b8a",
+      "name": "Draft reply",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 1500
+        }
+      },
+      "id": "4ae5a881-3b48-57bc-a398-f6c05f7c864f",
+      "name": "Draft reply model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        480,
+        520
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"answerable\": {\n      \"type\": \"boolean\",\n      \"description\": \"True only if the FAQ covers the question\"\n    },\n    \"reply\": {\n      \"type\": \"string\",\n      \"description\": \"Friendly reply in the customer's language\"\n    },\n    \"missing\": {\n      \"type\": \"string\",\n      \"description\": \"What a person must add or check, or empty\"\n    }\n  },\n  \"required\": [\n    \"answerable\",\n    \"reply\",\n    \"missing\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      "id": "ae5f63d1-857a-5541-bfaa-ac95626091d1",
+      "name": "Draft reply format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        680,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.alert_from }}",
+        "toEmail": "={{ $('Settings').first().json.alert_to }}",
+        "subject": "=Draft reply for {{ $('Webhook').item.json.body.email }}{{ $json.output.answerable ? '' : ' (needs a human)' }}",
+        "emailFormat": "html",
+        "html": "=<p><b>Customer:</b> {{ $('Webhook').item.json.body.name }} &lt;{{ $('Webhook').item.json.body.email }}&gt;</p><blockquote>{{ $('Webhook').item.json.body.message }}</blockquote><p><b>Draft:</b></p><pre style='white-space:pre-wrap'>{{ $json.output.reply }}</pre><p><b>To check:</b> {{ $json.output.missing }}</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "2b45472b-fe77-5ced-ab6b-949648bb2c60",
+      "name": "Email draft to team",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        720,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}",
+        "options": {}
+      },
+      "id": "60666bfd-9328-53f4-8c1e-867d74ae7a2b",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        960,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Draft reply model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Draft reply",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft reply format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Draft reply",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Draft reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft reply": {
+      "main": [
+        [
+          {
+            "node": "Email draft to team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email draft to team": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [],
+  "pinData": {}
+}

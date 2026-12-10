@@ -1,0 +1,314 @@
+{
+  "name": "Lead enrichment with the French company register",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Lead enrichment (France)\nReceives a lead from your website form (POST JSON with `company`, `email`, `message`), finds the company in the official French register (free, no key), and asks the model for a short lead brief. Returns the enriched lead and emails it to sales.\n\n**Setup:** SMTP and Anthropic credentials; edit **Settings**; point your form at the webhook URL.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 260,
+        "width": 520
+      },
+      "id": "f3968674-0276-5e97-bf52-e9f2f19d7eeb",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-enrichment",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "59dd324d-894b-57af-a4bf-08f74949669e",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "bdc3ffe8-9aa3-5487-b45c-ff3f31af176d"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4cf45a09-5590-5fd3-997e-df4c31120e2e",
+              "name": "alert_from",
+              "value": "n8n@example.com",
+              "type": "string"
+            },
+            {
+              "id": "010589bd-b609-5867-994c-09679a28cb71",
+              "name": "alert_to",
+              "value": "sales@example.com",
+              "type": "string"
+            },
+            {
+              "id": "98a6f612-4f7e-5ba0-83f2-a418559abb96",
+              "name": "our_offer",
+              "value": "AI agents, automation and custom software",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "f0d69600-080a-55d8-8b66-2c132a316ef9",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://recherche-entreprises.api.gouv.fr/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $('Webhook').item.json.body.company }}"
+            },
+            {
+              "name": "per_page",
+              "value": "3"
+            },
+            {
+              "name": "etat_administratif",
+              "value": "A"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "09a67cde-a4ee-55b2-85b5-824a116c52ed",
+      "name": "Find in register",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep the best register match and the fields sales cares about.\nconst BANDS = {NN:'not an employer','00':'0','01':'1-2','02':'3-5','03':'6-9','11':'10-19','12':'20-49','21':'50-99','22':'100-199','31':'200-249','32':'250-499','41':'500-999','42':'1000-1999','51':'2000-4999','52':'5000-9999','53':'10000+'};\nconst lead = $('Webhook').first().json.body ?? {};\nconst r = ($input.first().json.results ?? [])[0];\nif (!r) return [{ json: { lead, company: null } }];\nconst years = Object.keys(r.finances ?? {}).sort();\nconst last = years.at(-1);\nreturn [{ json: { lead, company: {\n  siren: r.siren, name: r.nom_complet, naf: r.activite_principale, category: r.categorie_entreprise,\n  headcount: BANDS[r.tranche_effectif_salarie] ?? r.tranche_effectif_salarie, created: r.date_creation,\n  city: r.siege?.libelle_commune, revenue: last ? r.finances[last].ca : null, revenue_year: last ?? null,\n  register_url: `https://annuaire-entreprises.data.gouv.fr/entreprise/${r.siren}`,\n} } }];"
+      },
+      "id": "cfc6b562-e0d9-5c1c-8e46-9937f567644e",
+      "name": "Best match",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You help a sales team. Our offer: {{ $('Settings').first().json.our_offer }}.\nLead message: {{ $json.lead.message }}\nLead email: {{ $json.lead.email }}\nRegister data: {{ JSON.stringify($json.company) }}\n\nBase your answer only on the data above.",
+        "hasOutputParser": true
+      },
+      "id": "f977116e-bdb7-55a4-b676-b6a41371eb05",
+      "name": "Write lead brief",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 1500
+        }
+      },
+      "id": "9fc7a45e-549c-5016-81ad-a944642746e0",
+      "name": "Write lead brief model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        960,
+        520
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"fit\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"high\",\n        \"medium\",\n        \"low\"\n      ],\n      \"description\": \"How well the lead fits our offer\"\n    },\n    \"brief\": {\n      \"type\": \"string\",\n      \"description\": \"3 sentences max: who they are, what they want, suggested next step\"\n    },\n    \"questions\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"Two questions to ask on the first call\"\n    }\n  },\n  \"required\": [\n    \"fit\",\n    \"brief\",\n    \"questions\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      "id": "dbc60e8c-2b28-5eec-995c-516a1e10f76c",
+      "name": "Write lead brief format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1160,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.alert_from }}",
+        "toEmail": "={{ $('Settings').first().json.alert_to }}",
+        "subject": "=New lead ({{ $json.output.fit }} fit): {{ $('Best match').item.json.company?.name || $('Best match').item.json.lead.company }}",
+        "emailFormat": "html",
+        "html": "=<p>{{ $json.output.brief }}</p><p><b>Questions to ask:</b> {{ $json.output.questions.join(' / ') }}</p><p>Register: <a href='{{ $('Best match').item.json.company?.register_url }}'>{{ $('Best match').item.json.company?.siren }}</a> · {{ $('Best match').item.json.company?.headcount }} staff · NAF {{ $('Best match').item.json.company?.naf }}</p><p>From: {{ $('Best match').item.json.lead.email }}</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "e59e4edc-43f3-53bb-a1e4-08e6a3961814",
+      "name": "Email sales",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1200,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, fit: $('Write lead brief').first().json.output.fit } }}",
+        "options": {}
+      },
+      "id": "3eebb2a3-33d8-5cd6-872b-20fa34287d55",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1440,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Write lead brief model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write lead brief",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write lead brief format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Write lead brief",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Find in register",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find in register": {
+      "main": [
+        [
+          {
+            "node": "Best match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Best match": {
+      "main": [
+        [
+          {
+            "node": "Write lead brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write lead brief": {
+      "main": [
+        [
+          {
+            "node": "Email sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email sales": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [],
+  "pinData": {}
+}

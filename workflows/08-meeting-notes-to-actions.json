@@ -1,0 +1,270 @@
+{
+  "name": "Meeting transcript to summary and action items",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Meeting notes to actions\nPOST a transcript (`title`, `transcript`, `attendees`) to the webhook, from your recorder or by hand. The model returns a summary, decisions and action items with owners and dates, emailed to the attendees' list you set.\n\n**Setup:** SMTP and Anthropic credentials; edit **Settings**.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 260,
+        "width": 520
+      },
+      "id": "c52e4ff6-5a1b-5131-89c4-864728db0b5c",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "meeting-notes",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "89b43eec-e7f6-59ff-990f-6c8bb6158fd3",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "545b0d5a-3123-5332-9d06-1af934b06d0b"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b57dacb8-75de-59e7-a5a2-f949b7dd7e1b",
+              "name": "alert_from",
+              "value": "n8n@example.com",
+              "type": "string"
+            },
+            {
+              "id": "a6348e18-3d5a-5d72-8170-6b61525472e5",
+              "name": "alert_to",
+              "value": "team@example.com",
+              "type": "string"
+            },
+            {
+              "id": "21391643-bdc4-56ea-9ce4-382dc0dadb50",
+              "name": "language",
+              "value": "English",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "13ceba9c-cca7-5619-a78b-594db1bfb505",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Meeting: {{ $('Webhook').item.json.body.title }}\nAttendees: {{ $('Webhook').item.json.body.attendees }}\nTranscript:\n{{ String($('Webhook').item.json.body.transcript || '').slice(0, 30000) }}\n\nWrite in {{ $('Settings').first().json.language }}. Only include what was actually said.",
+        "hasOutputParser": true
+      },
+      "id": "7e3bac9f-f599-5dfa-b2fb-8ec8012461d9",
+      "name": "Summarise meeting",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 1500
+        }
+      },
+      "id": "061513f9-f9f7-5cad-9d69-0e712af0ee63",
+      "name": "Summarise meeting model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        480,
+        520
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"summary\": {\n      \"type\": \"string\",\n      \"description\": \"5 sentences max\"\n    },\n    \"decisions\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"\"\n    },\n    \"actions\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"what\": {\n            \"type\": \"string\",\n            \"description\": \"The action\"\n          },\n          \"owner\": {\n            \"type\": \"string\",\n            \"description\": \"Who does it, or 'unassigned'\"\n          },\n          \"due\": {\n            \"type\": \"string\",\n            \"description\": \"When, or 'no date'\"\n          }\n        },\n        \"required\": [\n          \"what\",\n          \"owner\",\n          \"due\"\n        ],\n        \"additionalProperties\": false\n      },\n      \"description\": \"\"\n    }\n  },\n  \"required\": [\n    \"summary\",\n    \"decisions\",\n    \"actions\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      "id": "cbfc9fef-fda6-57fc-a439-d7e76575293e",
+      "name": "Summarise meeting format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        680,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json.output ?? {};\nconst li = a => (a ?? []).map(x => `<li>${typeof x === 'string' ? x : `${x.what} (${x.owner}, ${x.due})`}</li>`).join('');\nreturn [{ json: { ...d, html: `<p>${d.summary ?? ''}</p><h3>Decisions</h3><ul>${li(d.decisions)}</ul><h3>Actions</h3><ul>${li(d.actions)}</ul>` } }];"
+      },
+      "id": "269bd6c1-deb0-5f6e-b359-07a894378b9e",
+      "name": "Render",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.alert_from }}",
+        "toEmail": "={{ $('Settings').first().json.alert_to }}",
+        "subject": "=Notes: {{ $('Webhook').first().json.body.title }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d566444c-247c-5e39-93c5-b53f67efa656",
+      "name": "Email notes",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, actions: $('Render').first().json.actions } }}",
+        "options": {}
+      },
+      "id": "7b97e5a3-35ed-5e6a-a962-d93509756441",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1200,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Summarise meeting model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarise meeting",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise meeting format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Summarise meeting",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Summarise meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise meeting": {
+      "main": [
+        [
+          {
+            "node": "Render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render": {
+      "main": [
+        [
+          {
+            "node": "Email notes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email notes": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [],
+  "pinData": {}
+}

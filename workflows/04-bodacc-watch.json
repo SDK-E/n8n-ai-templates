@@ -1,0 +1,278 @@
+{
+  "name": "BODACC watch: legal events on your clients and suppliers",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## BODACC watch\nEvery weekday morning, checks the official BODACC for new announcements about the companies you list (clients, suppliers, prospects): insolvency proceedings, sales, changes, removals, accounts filed. Emails you a digest when something new appears.\n\n**Setup:** SMTP credential; put your SIRENs in **Settings** (comma separated). No API key needed.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 260,
+        "width": 520
+      },
+      "id": "39fbce8b-4239-551f-a0aa-7e4ed958f41d",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "1c44ea55-18a2-5a8c-84f7-acfd7afaecb5",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "57b4ebef-6fa5-5706-b399-28e2ed218e7d",
+              "name": "alert_from",
+              "value": "n8n@example.com",
+              "type": "string"
+            },
+            {
+              "id": "fdef5650-c5e0-5953-96f6-a300c28bf70d",
+              "name": "alert_to",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "0988e761-228d-50a6-a217-d460799cbee5",
+              "name": "sirens",
+              "value": "552100554, 542051180",
+              "type": "string"
+            },
+            {
+              "id": "c9c10c3d-3ea8-5cda-a7da-9dbbb5d0a2e1",
+              "name": "lookback_days",
+              "value": 3,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "73360f4a-536a-5eae-b484-9198c8714657",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Settings').first().json;\nconst since = $now.minus({ days: Number(cfg.lookback_days || 3) }).toISODate();\nreturn String(cfg.sirens).split(/[,;\\n]+/).map(s => s.replace(/\\D/g, '')).filter(s => s.length === 9)\n  .map(siren => ({ json: { siren, since } }));"
+      },
+      "id": "5a5e7a4a-bd05-54db-9dd7-b16b96801e3d",
+      "name": "One item per SIREN",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://bodacc-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/annonces-commerciales/records",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "where",
+              "value": "=registre like \"{{ $json.siren }}\" and dateparution >= date'{{ $json.since }}'"
+            },
+            {
+              "name": "order_by",
+              "value": "dateparution desc"
+            },
+            {
+              "name": "limit",
+              "value": "20"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "8c1a250d-aefa-5fc0-9e04-931967f07637",
+      "name": "Read BODACC",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = [];\nfor (const item of $input.all()) {\n  for (const r of item.json.results ?? []) {\n    rows.push(`<tr><td>${r.dateparution}</td><td>${r.commercant ?? ''}</td><td>${r.familleavis_lib ?? ''}</td><td><a href=\"${r.url_complete}\">notice</a></td></tr>`);\n  }\n}\nreturn [{ json: { count: rows.length, has_news: rows.length > 0,\n  html: `<table border=\"1\" cellpadding=\"4\"><tr><th>Date</th><th>Company</th><th>Type</th><th></th></tr>${rows.join('')}</table>` } }];"
+      },
+      "id": "337cec24-6bbe-5c60-a42d-403e0a57f0ad",
+      "name": "Build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c135fb7e-a849-5441-8177-3b71f3c92901",
+              "leftValue": "={{ $json.has_news }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c135fb7e-a849-5441-8177-3b71f3c92901",
+      "name": "Anything new?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.alert_from }}",
+        "toEmail": "={{ $('Settings').first().json.alert_to }}",
+        "subject": "=BODACC: {{ $json.count }} new announcement(s) on your watch list",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "b5f36f2a-117a-5fb9-92a8-a4cb21dacbb1",
+      "name": "Send digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "One item per SIREN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per SIREN": {
+      "main": [
+        [
+          {
+            "node": "Read BODACC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read BODACC": {
+      "main": [
+        [
+          {
+            "node": "Build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build digest": {
+      "main": [
+        [
+          {
+            "node": "Anything new?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything new?": {
+      "main": [
+        [
+          {
+            "node": "Send digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [],
+  "pinData": {}
+}

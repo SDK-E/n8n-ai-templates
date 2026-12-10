@@ -1,0 +1,400 @@
+{
+  "name": "Public tender watch (BOAMP) with AI shortlist",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Public tender watch (France)\nEvery weekday, searches new BOAMP public tenders for your keywords, drops expired ones, asks the model to shortlist the best fits for your company, and emails the shortlist.\n\n**Setup:** SMTP and Anthropic credentials; edit keywords and your profile in **Settings**. No BOAMP key needed.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 260,
+        "width": 520
+      },
+      "id": "1ca8c919-9a32-5bee-b31e-cad7c3a4e4da",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "a033763a-affb-534a-894f-62dfc6daa5e0",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d26849de-4987-5ffb-bc72-cf9b70880f29",
+              "name": "alert_from",
+              "value": "n8n@example.com",
+              "type": "string"
+            },
+            {
+              "id": "b8e9c610-a61b-5773-812e-2978f74a90fc",
+              "name": "alert_to",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "62b156a7-3942-5e4b-bacb-368864ec16d3",
+              "name": "keywords",
+              "value": "intelligence artificielle, logiciel, application, automatisation",
+              "type": "string"
+            },
+            {
+              "id": "a2c627b2-b720-5fd9-9fda-e1b87ac95c9c",
+              "name": "our_profile",
+              "value": "Small software and AI studio: custom software, AI agents, automation, cloud.",
+              "type": "string"
+            },
+            {
+              "id": "9e82d57e-f0ec-5162-a154-998dcf07d72c",
+              "name": "lookback_days",
+              "value": 2,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "b0225d01-fc6b-5d79-a69a-32acc350a55e",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Settings').first().json;\nconst since = $now.minus({ days: Number(cfg.lookback_days || 2) }).toISODate();\nconst words = String(cfg.keywords).split(',').map(w => w.trim()).filter(Boolean);\nconst search = words.map(w => `search(objet, \"${w.replace(/\"/g, '')}\")`).join(' or ');\nreturn [{ json: { where: `(${search}) and dateparution >= date'${since}'` } }];"
+      },
+      "id": "ff87469a-ed06-5239-89de-f5c5472a3bc3",
+      "name": "Build query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "where",
+              "value": "={{ $json.where }}"
+            },
+            {
+              "name": "order_by",
+              "value": "dateparution desc"
+            },
+            {
+              "name": "limit",
+              "value": "50"
+            },
+            {
+              "name": "select",
+              "value": "idweb,objet,nomacheteur,dateparution,datelimitereponse,type_marche,nature_libelle,url_avis,code_departement"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "30b50faa-213b-58f5-82dc-563ac06d0efa",
+      "name": "Search BOAMP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = Date.now();\nconst open = ($input.first().json.results ?? []).filter(r => !r.datelimitereponse || Date.parse(r.datelimitereponse) > now);\nreturn [{ json: { count: open.length, tenders: open } }];"
+      },
+      "id": "308cf674-21b7-58d7-a9d9-1fe3dc13da45",
+      "name": "Open tenders only",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "6722f385-64f6-597e-95f4-2026bed683e4",
+              "leftValue": "={{ $json.count > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6722f385-64f6-597e-95f4-2026bed683e4",
+      "name": "Any tenders?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Company profile: {{ $('Settings').first().json.our_profile }}\nTenders (JSON): {{ JSON.stringify($json.tenders).slice(0, 15000) }}\n\nPick up to 5 tenders this company could realistically win. Return an empty list if none fit.",
+        "hasOutputParser": true
+      },
+      "id": "0217fe68-bc3b-54d2-a0fa-651c7c2530eb",
+      "name": "Shortlist",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 1500
+        }
+      },
+      "id": "5c28b413-daf9-5d2a-9a21-d06f2d58ea4c",
+      "name": "Shortlist model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        1440,
+        520
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"shortlist\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"idweb\": {\n            \"type\": \"string\",\n            \"description\": \"Tender idweb, as given\"\n          },\n          \"why\": {\n            \"type\": \"string\",\n            \"description\": \"One sentence\"\n          }\n        },\n        \"required\": [\n          \"idweb\",\n          \"why\"\n        ],\n        \"additionalProperties\": false\n      },\n      \"description\": \"Best fits, at most 5\"\n    }\n  },\n  \"required\": [\n    \"shortlist\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      "id": "238910a1-ef1f-54e1-8db8-0e91c49f43dd",
+      "name": "Shortlist format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1640,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const picks = $input.first().json.output?.shortlist ?? [];\nconst byId = Object.fromEntries(($('Open tenders only').first().json.tenders ?? []).map(t => [t.idweb, t]));\nconst rows = picks.filter(p => byId[p.idweb]).map(p => { const t = byId[p.idweb];\n  return `<li><a href=\"${t.url_avis}\">${t.objet}</a><br>${t.nomacheteur} · deadline ${String(t.datelimitereponse || 'n/a').slice(0, 10)}<br><i>${p.why}</i></li>`; });\nreturn [{ json: { count: rows.length, html: rows.length ? `<ol>${rows.join('')}</ol>` : '<p>No good fit today.</p>' } }];"
+      },
+      "id": "5022668d-b0f5-5867-b7c5-3878848c7bab",
+      "name": "Render email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.alert_from }}",
+        "toEmail": "={{ $('Settings').first().json.alert_to }}",
+        "subject": "=Tender shortlist: {{ $json.count }} match(es)",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "15ea6d8c-b51b-5909-b62c-c41c2f5924ca",
+      "name": "Send shortlist",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1920,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Shortlist model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Shortlist",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shortlist format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Shortlist",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Build query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build query": {
+      "main": [
+        [
+          {
+            "node": "Search BOAMP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search BOAMP": {
+      "main": [
+        [
+          {
+            "node": "Open tenders only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open tenders only": {
+      "main": [
+        [
+          {
+            "node": "Any tenders?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any tenders?": {
+      "main": [
+        [
+          {
+            "node": "Shortlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shortlist": {
+      "main": [
+        [
+          {
+            "node": "Render email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render email": {
+      "main": [
+        [
+          {
+            "node": "Send shortlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [],
+  "pinData": {}
+}

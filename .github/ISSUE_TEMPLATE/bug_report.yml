@@ -1,0 +1,31 @@
+name: Bug report
+description: A template does not import or does not work as described
+labels: [bug]
+body:
+  - type: input
+    id: template
+    attributes:
+      label: Template
+      placeholder: "04-bodacc-watch"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The node that failed and the error message. Remove personal data and keys.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: n8n
+    attributes:
+      label: n8n version and hosting
+      placeholder: "1.x, self-hosted Docker"
+    validations:
+      required: true

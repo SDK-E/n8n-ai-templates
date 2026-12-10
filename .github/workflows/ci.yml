@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly run against the newest n8n release, so templates never fall behind.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: pip install -r requirements-dev.txt
+      - run: npm ci
+      - name: Lint
+        run: ruff check scripts
+      - name: Format
+        run: ruff format --check scripts
+      - name: Fetch the latest n8n node definitions
+        run: scripts/fetch-n8n-nodes.sh
+      - name: Workflows match the generator
+        run: |
+          python3 scripts/build.py
+          git diff --exit-code -- workflows
+      - name: Validate against n8n node definitions
+        run: python3 scripts/validate.py
+      - name: Run Code nodes on sample data
+        run: npm test

@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.ruff_cache/
+.n8n-nodes/
+dist/
+.DS_Store
+node_modules/

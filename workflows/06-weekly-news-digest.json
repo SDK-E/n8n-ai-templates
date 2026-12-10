@@ -1,0 +1,284 @@
+{
+  "name": "Weekly AI news digest from RSS feeds",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Weekly news digest\nEvery Monday, reads your RSS feeds, keeps last week's articles, and asks the model for a short digest with the 5 items that matter for your business.\n\n**Setup:** SMTP and Anthropic credentials; list feeds and your focus in **Settings**.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 260,
+        "width": 520
+      },
+      "id": "a786809c-bea1-5355-8678-e44f7b110183",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "b74ab841-39f6-5b20-b3a0-8e8bd8065497",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8ba7dc83-1e98-53c5-9275-f5fe0da7581f",
+              "name": "alert_from",
+              "value": "n8n@example.com",
+              "type": "string"
+            },
+            {
+              "id": "ac3d047e-5344-5fe5-ae58-de35554e9ec5",
+              "name": "alert_to",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "b70d11fa-9e7f-54c2-93d7-f623195bb83c",
+              "name": "feeds",
+              "value": "https://www.cnil.fr/fr/rss.xml, https://www.anthropic.com/news/rss.xml",
+              "type": "string"
+            },
+            {
+              "id": "1b9f365e-7c95-5279-9fcb-258c54344363",
+              "name": "focus",
+              "value": "AI regulation and tools for small businesses",
+              "type": "string"
+            },
+            {
+              "id": "ad0673f6-0dcd-5d4d-986b-b69f969f0197",
+              "name": "language",
+              "value": "English",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "de329e41-3df0-5ffa-81ed-4be54cf255e1",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return String($('Settings').first().json.feeds).split(',').map(u => u.trim()).filter(Boolean).map(url => ({ json: { url } }));"
+      },
+      "id": "14ea8f4d-b085-533a-8220-fb7a5bcb2c45",
+      "name": "One item per feed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "ignoreSSL": false
+        }
+      },
+      "id": "06da5979-701c-513f-92c7-e9faf1431263",
+      "name": "Read feed",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const week = Date.now() - 7 * 864e5;\nconst items = $input.all().map(i => i.json).filter(a => Date.parse(a.isoDate || a.pubDate || 0) >= week)\n  .map(a => ({ title: a.title, link: a.link, snippet: String(a.contentSnippet || '').slice(0, 300) }));\nreturn [{ json: { count: items.length, items } }];"
+      },
+      "id": "6a6a0d05-27cc-57cc-bd38-51ecf5a59b22",
+      "name": "Last 7 days",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Focus: {{ $('Settings').first().json.focus }}. Write in {{ $('Settings').first().json.language }}.\nArticles (JSON): {{ JSON.stringify($json.items).slice(0, 15000) }}\n\nPick the 5 most useful articles for this focus. For each: a one-sentence takeaway and the link. Output simple HTML (<ul><li>), nothing else. Use only the articles given."
+      },
+      "id": "60ea3c11-a9ff-5e29-b683-dff246fbcbc3",
+      "name": "Write digest",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 1500
+        }
+      },
+      "id": "28437f40-8b87-54fa-ba11-1db737b5e3ad",
+      "name": "Write digest model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        1200,
+        520
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.alert_from }}",
+        "toEmail": "={{ $('Settings').first().json.alert_to }}",
+        "subject": "=Weekly digest: {{ $('Settings').first().json.focus }}",
+        "emailFormat": "html",
+        "html": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "83a95ec8-151e-5aad-b814-986fe374a607",
+      "name": "Send digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Write digest model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write digest",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "One item per feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per feed": {
+      "main": [
+        [
+          {
+            "node": "Read feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read feed": {
+      "main": [
+        [
+          {
+            "node": "Last 7 days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Last 7 days": {
+      "main": [
+        [
+          {
+            "node": "Write digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write digest": {
+      "main": [
+        [
+          {
+            "node": "Send digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [],
+  "pinData": {}
+}
