@@ -21,7 +21,7 @@ NODE_VERSIONS = {
     "n8n-nodes-base.scheduleTrigger": 1.4,
     "n8n-nodes-base.set": 3.5,
     "n8n-nodes-base.stickyNote": 1,
-    "n8n-nodes-base.webhook": 2.3,
+    "n8n-nodes-base.webhook": 2.2,
     "@n8n/n8n-nodes-langchain.chainLlm": 1.9,
     "@n8n/n8n-nodes-langchain.lmChatAnthropic": 1.6,
     "@n8n/n8n-nodes-langchain.outputParserStructured": 1.3,

@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Webhook nodes now use version 2.2, so the lead enrichment, support reply and meeting notes templates open cleanly in the current n8n release (2.50.9). Version 2.3 only exists in n8n-nodes-base 3.x, which is published ahead of the n8n app.
+- Validation now checks against the node packages that ship with the latest released n8n app instead of the newest n8n-nodes-base on npm (`N8N_VERSION` selects another release).
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

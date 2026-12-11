@@ -26,7 +26,7 @@
       "id": "bd006791-a429-5b09-9155-9a78a03326d4",
       "name": "Webhook",
       "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2.3,
+      "typeVersion": 2.2,
       "position": [
         0,
         300
