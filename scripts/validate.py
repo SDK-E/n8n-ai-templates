@@ -1,7 +1,7 @@
 """Check every workflow against the n8n node definitions.
 
 Checks node types, versions, parameter and option names, allowed values,
-connections, and that every node is wired in. Run scripts/fetch-n8n-nodes.sh first.
+connections, that every node is wired in, and n8n's sticky note guidelines. Run scripts/fetch-n8n-nodes.sh first.
 """
 
 import json
@@ -20,9 +20,12 @@ def read(path: Path | str) -> str:
         return f.read()
 
 
-# Paths to the node sources fetched by scripts/fetch-n8n-nodes.sh (override with env vars).
-BASE = Path(os.environ.get("N8N_BASE_NODES", ROOT / ".n8n-nodes/n8n-nodes-base/dist/nodes"))
-LC = Path(os.environ.get("N8N_LC_NODES", ROOT / ".n8n-nodes/n8n-nodes-langchain/dist/nodes"))
+# Node sources fetched by scripts/fetch-n8n-nodes.sh: one folder per supported n8n release line
+# (override the parent folder with N8N_NODES_DIR). A template must work on every line.
+NODES = Path(os.environ.get("N8N_NODES_DIR", ROOT / ".n8n-nodes"))
+LINES = sorted(p.name for p in NODES.iterdir() if (p / "n8n-nodes-base").is_dir()) if NODES.is_dir() else []
+BASE = Path("n8n-nodes-base/dist/nodes")
+LC = Path("n8n-nodes-langchain/dist/nodes")
 
 DIRS = {
     "n8n-nodes-base.emailReadImap": BASE / "EmailReadImap",
@@ -59,21 +62,21 @@ VALUE_PARAMS = (
 # Node types that legitimately have no incoming main connection.
 ENTRY_SUFFIXES = ("Trigger", "stickyNote", "webhook", "emailReadImap", "lmChatAnthropic", "outputParserStructured")
 
-_src_cache: dict[str, str] = {}
+_src_cache: dict[tuple[str, str], str] = {}
 
 
-def src(node_type: str) -> str:
-    if node_type not in _src_cache:
-        parts = [read(f) for f in sorted(DIRS[node_type].rglob("*.js"))]
+def src(line: str, node_type: str) -> str:
+    if (line, node_type) not in _src_cache:
+        parts = [read(f) for f in sorted((NODES / line / DIRS[node_type]).rglob("*.js"))]
         for prefix, extra in EXTRA_SOURCES.items():
-            if node_type.startswith(prefix) and extra.exists():
-                parts.append(read(extra))
-        _src_cache[node_type] = "".join(parts)
-    return _src_cache[node_type]
+            if node_type.startswith(prefix) and (NODES / line / extra).exists():
+                parts.append(read(NODES / line / extra))
+        _src_cache[line, node_type] = "".join(parts)
+    return _src_cache[line, node_type]
 
 
-def has_name(node_type: str, key: str) -> bool:
-    return re.search(rf"name: ['\"]{re.escape(key)}['\"]", src(node_type)) is not None
+def has_name(source: str, key: str) -> bool:
+    return re.search(rf"name: ['\"]{re.escape(key)}['\"]", source) is not None
 
 
 def has_version(source: str, version: float) -> bool:
@@ -108,17 +111,26 @@ def check_node(node: dict) -> list[str]:
     if node_type not in DIRS:
         return [f"unknown type {node_type}"]
     probs = []
-    source = src(node_type)
+    for line in LINES:
+        probs += [f"[{line}] {p}" for p in check_node_on(node, src(line, node_type))]
+    # Newest version that every supported line ships, so the template imports everywhere.
+    newest = min(latest_version(src(line, node_type)) for line in LINES)
+    if node["typeVersion"] < newest:
+        probs.append(f"{node['name']}: uses version {node['typeVersion']}, newest on all lines is {newest}")
+    return probs
+
+
+def check_node_on(node: dict, source: str) -> list[str]:
+    if not source:
+        return [f"{node['name']}: node type missing"]
+    probs = []
     if not has_version(source, node["typeVersion"]):
         probs.append(f"{node['name']}: version {node['typeVersion']} not found")
-    newest = latest_version(source)
-    if node["typeVersion"] < newest:
-        probs.append(f"{node['name']}: uses version {node['typeVersion']}, newest is {newest} (update NODE_VERSIONS)")
     for key, value in node["parameters"].items():
-        if not has_name(node_type, key):
+        if not has_name(source, key):
             probs.append(f"{node['name']}: param {key} not in source")
         if key == "options" and isinstance(value, dict):
-            probs.extend(f"{node['name']}: option {opt} not in source" for opt in value if not has_name(node_type, opt))
+            probs.extend(f"{node['name']}: option {opt} not in source" for opt in value if not has_name(source, opt))
     if "inputSchema" in node["parameters"]:
         try:
             Draft202012Validator.check_schema(json.loads(node["parameters"]["inputSchema"]))
@@ -142,6 +154,58 @@ def check_wiring(wf: dict) -> list[str]:
     ]
 
 
+# n8n template sticky note guidelines:
+# https://docs.n8n.io/contribute/create-templates/sticky-note-guidelines/
+OVERVIEW_COLOR, SECTION_COLOR = 1, 7
+OVERVIEW_WORDS = (100, 300)
+SECTION_MAX_WORDS = 50
+SECTIONS_FROM_NODES = 4
+
+
+def words(text: str) -> int:
+    return len(re.findall(r"\w+(?:['\u2019-]\w+)*", text))
+
+
+def box(note: dict) -> tuple[float, float, float, float]:
+    (x, y), p = note["position"], note["parameters"]
+    return x, y, x + p.get("width", 240), y + p.get("height", 160)
+
+
+def check_notes(wf: dict) -> list[str]:
+    notes = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.stickyNote"]
+    nodes = [n for n in wf["nodes"] if n not in notes]
+    overviews = [n for n in notes if n["parameters"].get("color", 1) == OVERVIEW_COLOR]
+    sections = [n for n in notes if n["parameters"].get("color") == SECTION_COLOR]
+    probs = []
+    if len(overviews) != 1:
+        return [f"needs exactly one yellow overview note, found {len(overviews)}"]
+    ov = overviews[0]
+    text = ov["parameters"]["content"]
+    probs += [f"overview note lacks '{h}'" for h in ("### How it works", "### Setup") if h not in text]
+    if not OVERVIEW_WORDS[0] <= words(text) <= OVERVIEW_WORDS[1]:
+        probs.append(f"overview note has {words(text)} words, wants {OVERVIEW_WORDS[0]}-{OVERVIEW_WORDS[1]}")
+    if any(n["position"][0] < ov["position"][0] or n["position"][1] < ov["position"][1] for n in wf["nodes"]):
+        probs.append("overview note is not in the top-left corner")
+    probs += [
+        f"{n['name']}: section notes stay under {SECTION_MAX_WORDS} words"
+        for n in sections
+        if words(n["parameters"]["content"]) >= SECTION_MAX_WORDS
+    ]
+    if len(nodes) >= SECTIONS_FROM_NODES:
+        boxes = [box(n) for n in sections]
+        for n in nodes:
+            cx, cy = n["position"][0] + 40, n["position"][1] + 40
+            if not any(x0 <= cx <= x1 and y0 <= cy <= y1 for x0, y0, x1, y1 in boxes):
+                probs.append(f"{n['name']} is not inside a section note")
+        probs += [
+            "section notes overlap"
+            for i, a in enumerate(boxes)
+            for b in boxes[i + 1 :]
+            if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+        ]
+    return probs
+
+
 def check_workflow(path: Path) -> list[str]:
     wf = json.loads(read(path))
     names = [n["name"] for n in wf["nodes"]]
@@ -154,16 +218,17 @@ def check_workflow(path: Path) -> list[str]:
     for node in wf["nodes"]:
         probs += check_node(node)
     probs += check_wiring(wf)
+    probs += check_notes(wf)
     return probs
 
 
 def main() -> int:
-    if not BASE.is_dir() or not LC.is_dir():
+    if not LINES:
         print("n8n node sources not found; run scripts/fetch-n8n-nodes.sh first", file=sys.stderr)
         return 2
-    versions = ROOT / ".n8n-nodes/versions.txt"
+    versions = NODES / "versions.txt"
     if versions.exists():
-        print("Checked against " + ", ".join(read(versions).splitlines()))
+        print("Checked against " + "; ".join(read(versions).splitlines()))
     errors = 0
     for path in sorted((ROOT / "workflows").glob("*.json")):
         probs = check_workflow(path)

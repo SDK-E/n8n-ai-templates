@@ -18,7 +18,7 @@ The latest Python 3, Node.js LTS and [ruff](https://docs.astral.sh/ruff/).
 
 ```bash
 pip install -r requirements-dev.txt && npm ci
-scripts/fetch-n8n-nodes.sh   # downloads the node definitions of the latest n8n release
+scripts/fetch-n8n-nodes.sh   # downloads the node definitions of n8n 3 and n8n 2
 scripts/check.sh             # lint, format, regenerate, validate, run the Code nodes
 ```
 

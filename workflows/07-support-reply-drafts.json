@@ -3,17 +3,18 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Support reply drafts\nYour support form posts JSON (`name`, `email`, `message`) to the webhook. The model answers from YOUR FAQ only, flags what it can't answer, and emails the draft to your team to review and send. Nothing is sent to the customer automatically.\n\n**Setup:** SMTP and Anthropic credentials; paste your FAQ in **Settings**.\n\nMade by SDK Enterprises · sdk.enterprises",
-        "height": 260,
-        "width": 520
+        "content": "## AI support reply drafts from a web form\n\n### How it works\nYour support form posts JSON (`name`, `email`, `message`) to the webhook. The model answers using only the FAQ you paste in **Settings** and lists anything it could not answer. Your team receives the customer's message and the draft by email, flagged when a human is needed. Nothing is sent to the customer automatically, so a person always reviews the answer. Useful for small teams who answer the same questions every day.\n\n### Setup\n1. Add SMTP credentials to **Email draft to team** and an Anthropic credential to the model node.\n2. In **Settings**, paste your FAQ and set the sender and the team address.\n3. Activate the workflow and point your form at the production URL of **Receive support request**.\n\n### Customization\nSend the draft to your helpdesk or Slack instead of email. Limits: answers are only as good as your FAQ, and the form receives a simple acknowledgement, not the answer. Built for n8n 3.5 and n8n 2.50.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 520,
+        "width": 480,
+        "color": 1
       },
-      "id": "dd471735-eecc-5b5a-a5ba-1bf24f7ed705",
-      "name": "Read me",
+      "id": "c7b26050-2f3c-5948-8050-3fe9d9ee3046",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -40,
-        20
+        -560,
+        0
       ]
     },
     {
@@ -23,8 +24,8 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "bd006791-a429-5b09-9155-9a78a03326d4",
-      "name": "Webhook",
+      "id": "5ffb700b-a154-545c-b7d6-5b99ea9f25fb",
+      "name": "Receive support request",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -72,7 +73,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=Our FAQ:\n{{ $('Settings').first().json.faq }}\n\nCustomer {{ $('Webhook').item.json.body.name }} wrote:\n{{ $('Webhook').item.json.body.message }}\n\nUse only facts from the FAQ.",
+        "text": "=Our FAQ:\n{{ $('Settings').first().json.faq }}\n\nCustomer {{ $('Receive support request').item.json.body.name }} wrote:\n{{ $('Receive support request').item.json.body.message }}\n\nUse only facts from the FAQ.",
         "hasOutputParser": true
       },
       "id": "3d46899e-6d75-5f0a-bc3f-b47a39d28b8a",
@@ -128,9 +129,9 @@
       "parameters": {
         "fromEmail": "={{ $('Settings').first().json.alert_from }}",
         "toEmail": "={{ $('Settings').first().json.alert_to }}",
-        "subject": "=Draft reply for {{ $('Webhook').item.json.body.email }}{{ $json.output.answerable ? '' : ' (needs a human)' }}",
+        "subject": "=Draft reply for {{ $('Receive support request').item.json.body.email }}{{ $json.output.answerable ? '' : ' (needs a human)' }}",
         "emailFormat": "html",
-        "html": "=<p><b>Customer:</b> {{ $('Webhook').item.json.body.name }} &lt;{{ $('Webhook').item.json.body.email }}&gt;</p><blockquote>{{ $('Webhook').item.json.body.message }}</blockquote><p><b>Draft:</b></p><pre style='white-space:pre-wrap'>{{ $json.output.reply }}</pre><p><b>To check:</b> {{ $json.output.missing }}</p>",
+        "html": "=<p><b>Customer:</b> {{ $('Receive support request').item.json.body.name }} &lt;{{ $('Receive support request').item.json.body.email }}&gt;</p><blockquote>{{ $('Receive support request').item.json.body.message }}</blockquote><p><b>Draft:</b></p><pre style='white-space:pre-wrap'>{{ $json.output.reply }}</pre><p><b>To check:</b> {{ $json.output.missing }}</p>",
         "options": {
           "appendAttribution": false
         }
@@ -140,7 +141,7 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        720,
+        800,
         300
       ],
       "credentials": {
@@ -156,13 +157,45 @@
         "responseBody": "={{ { ok: true } }}",
         "options": {}
       },
-      "id": "60666bfd-9328-53f4-8c1e-867d74ae7a2b",
-      "name": "Respond",
+      "id": "b1c2dd84-a0fc-5335-8b5b-1aa3812fd821",
+      "name": "Confirm receipt",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        960,
+        1040,
         300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Receive the request\nTakes the form submission and loads your FAQ.",
+        "height": 300,
+        "width": 420,
+        "color": 7
+      },
+      "id": "bdadb81f-5d74-5aa6-b650-42f92bad2f0f",
+      "name": "Section: Receive the request",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Draft and hand over\nThe model drafts from your FAQ, then your team reviews it.",
+        "height": 520,
+        "width": 740,
+        "color": 7
+      },
+      "id": "f7a57838-5cce-5806-afc5-66e2bbad577a",
+      "name": "Section: Draft and hand over",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        140
       ]
     }
   ],
@@ -189,7 +222,7 @@
         ]
       ]
     },
-    "Webhook": {
+    "Receive support request": {
       "main": [
         [
           {
@@ -226,7 +259,7 @@
       "main": [
         [
           {
-            "node": "Respond",
+            "node": "Confirm receipt",
             "type": "main",
             "index": 0
           }

@@ -6,6 +6,9 @@ import uuid
 from itertools import pairwise
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "workflows")
+# Extra horizontal room after an LLM chain node, which n8n draws wider than other nodes.
+LLM_EXTRA_WIDTH = 80
+BUILT = "Built for n8n 3.5 and n8n 2.50."
 MODEL = {"__rl": True, "mode": "id", "value": "claude-sonnet-5-5"}
 
 # One place for node versions: always the newest version n8n ships (scripts/validate.py fails otherwise).
@@ -34,6 +37,7 @@ class WF:
     def __init__(self, name, description):
         self.name, self.description, self.nodes, self.conn = name, description, [], {}
         self.x = 0
+        self.sections = []
 
     def add(self, name, type_, params, creds=None, pos=None, extra=None):
         n = {
@@ -63,8 +67,41 @@ class WF:
         for a, b in pairwise(names):
             self.link(a, b)
 
-    def note(self, text, pos=(-40, 20), w=520, h=260):
-        self.add("Read me", "n8n-nodes-base.stickyNote", {"content": text, "height": h, "width": w}, pos=list(pos))
+    def overview(self, title, how, setup, customize=""):
+        """The yellow overview note in the top-left corner (n8n sticky note guidelines: 100-300 words)."""
+        text = f"## {title}\n\n### How it works\n{how}\n\n### Setup\n{setup}\n"
+        if customize:
+            text += f"\n### Customization\n{customize}\n"
+        text += "\nMade by SDK Enterprises · sdk.enterprises"
+        lines = sum(1 + len(line) // 80 for line in text.splitlines())
+        self.add(
+            "Overview",
+            "n8n-nodes-base.stickyNote",
+            {"content": text, "height": max(320, 20 * lines + 60), "width": 480, "color": 1},
+            pos=[-560, 0],
+        )
+
+    def section(self, heading, body, *names):
+        """A white note behind a group of nodes; placed when the workflow is written (dump)."""
+        self.sections.append((heading, body, names))
+
+    def _place_sections(self):
+        pos = {n["name"]: n["position"] for n in self.nodes}
+        for heading, body, names in self.sections:
+            members = [m for m in pos if m in names or any(m.startswith(n + " ") for n in names)]
+            xs = [pos[m][0] for m in members]
+            has_sub = any(pos[m][1] > 300 for m in members)
+            self.add(
+                f"Section: {heading}",
+                "n8n-nodes-base.stickyNote",
+                {
+                    "content": f"## {heading}\n{body}",
+                    "height": 520 if has_sub else 300,
+                    "width": max(xs) - min(xs) + 180,
+                    "color": 7,
+                },
+                pos=[min(xs) - 40, 140],
+            )
 
     def llm(self, name, prompt, schema=None):
         """Basic LLM chain + Anthropic model sub-node (swap the model node for any other chat model).
@@ -94,9 +131,11 @@ class WF:
                 pos=[self.x - 40, 520],
             )
             self.link(parser, name, kind="ai_outputParser")
+        self.x += LLM_EXTRA_WIDTH  # chain nodes are drawn wider than other nodes
         return name
 
     def dump(self, slug):
+        self._place_sections()
         wf = {
             "name": self.name,
             "nodes": self.nodes,
@@ -150,9 +189,9 @@ def email(wf, name, subject, html, to="={{ $('Settings').first().json.alert_to }
     )
 
 
-def schedule(wf, cron):
+def schedule(wf, cron, name):
     return wf.add(
-        "Schedule",
+        name,
         "n8n-nodes-base.scheduleTrigger",
         {"rule": {"interval": [{"field": "cronExpression", "expression": cron}]}},
     )
@@ -202,19 +241,17 @@ def if_true(wf, name, left):
     )
 
 
-def webhook(wf, path):
+def webhook(wf, path, name):
     return wf.add(
-        "Webhook",
+        name,
         "n8n-nodes-base.webhook",
         {"httpMethod": "POST", "path": path, "responseMode": "responseNode", "options": {}},
         extra={"webhookId": str(uuid.uuid5(uuid.NAMESPACE_URL, wf.name + "hook"))},
     )
 
 
-def respond(wf, body):
-    return wf.add(
-        "Respond", "n8n-nodes-base.respondToWebhook", {"respondWith": "json", "responseBody": body, "options": {}}
-    )
+def respond(wf, body, name):
+    return wf.add(name, "n8n-nodes-base.respondToWebhook", {"respondWith": "json", "responseBody": body, "options": {}})
 
 
 def obj(**props):
@@ -240,8 +277,12 @@ def items(of, description=""):
 
 # ---------------------------------------------------------------- 1. Email triage
 wf = WF("AI email triage (IMAP)", "")
-wf.note(
-    "## AI email triage\nReads new emails from any IMAP mailbox, asks the model for a category, urgency, one-line summary and a draft reply, then emails you an alert for urgent ones.\n\n**Setup:** IMAP, SMTP and Anthropic credentials; edit **Settings**. Swap the model node for any chat model.\n\nMade by SDK Enterprises · sdk.enterprises"
+wf.overview(
+    "AI email triage",
+    "Checks an IMAP mailbox for new emails. For each one, the model returns a category from your list, an urgency flag, a one-line summary and a short reply draft. A structured output parser checks the answer against a JSON schema, so later nodes always get the same fields. Urgent emails trigger an alert email to you with the summary and the draft; nothing is sent to the original sender. Useful for founders and small teams who share one inbox and need to spot what can't wait.",
+    "1. Add IMAP credentials to **New email** and SMTP credentials to **Email urgent alert**.\n2. Add an Anthropic credential to the model node, or swap it for any chat model.\n3. In **Settings**, set the alert sender and recipient, your categories and the summary language.\n4. Activate the workflow.",
+    "Route non-urgent emails to a sheet or your CRM from the false branch of **Urgent?**. Limits: emails longer than 6,000 characters are cut before classification, and attachments are ignored. "
+    + BUILT,
 )
 t = wf.add(
     "New email",
@@ -271,18 +312,30 @@ ai = wf.llm(
 i = if_true(wf, "Urgent?", "={{ $json.output.urgent }}")
 e = email(
     wf,
-    "Alert",
+    "Email urgent alert",
     "=Urgent {{ $json.output.category }}: {{ $('New email').item.json.subject }}",
     "=<p><b>From:</b> {{ $('New email').item.json.from }}<br><b>Summary:</b> {{ $json.output.summary }}</p><p><b>Draft reply:</b></p><pre style='white-space:pre-wrap'>{{ $json.output.reply_draft }}</pre>",
 )
 wf.chain(t, s, ai, i)
 wf.link(i, e, 0)
+wf.section("Read new email", "Picks up each new email and loads your settings.", "New email", "Settings")
+wf.section(
+    "Classify and alert",
+    "The model labels the email. Urgent ones reach you with a reply draft.",
+    "Classify email",
+    "Urgent?",
+    "Email urgent alert",
+)
 wf.dump("01-ai-email-triage")
 
 # ---------------------------------------------------------------- 2. Invoice extraction
 wf = WF("AI invoice data extraction", "")
-wf.note(
-    "## AI invoice data extraction\nWatches a mailbox for PDF invoices, extracts the text, asks the model for supplier, number, dates, amounts and VAT, and emails a clean summary to accounting.\n\n**Setup:** IMAP, SMTP and Anthropic credentials; edit **Settings**. Replace the last node with Google Sheets, your accounting tool or a database if you prefer.\n\nMade by SDK Enterprises · sdk.enterprises"
+wf.overview(
+    "AI invoice data extraction",
+    "Watches a mailbox for emails with PDF attachments. Each PDF is turned into text, and the model extracts the supplier, VAT number, invoice number, dates, currency and amounts. A structured output parser enforces the format, and the model is told to leave a field empty rather than guess. Documents that are not invoices stop at **Is an invoice?**; real invoices are emailed to accounting as a clean summary. Helps small businesses stop retyping supplier invoices.",
+    "1. Add IMAP credentials to **New email** and SMTP credentials to **Send to accounting**.\n2. Add an Anthropic credential to the model node, or use another chat model.\n3. In **Settings**, set the sender, the accounting address and your default currency.\n4. Activate the workflow.",
+    "Replace **Send to accounting** with Google Sheets, a database or your accounting tool. Limits: scanned PDFs without a text layer give no text, so nothing is extracted from them. Check amounts before booking them. "
+    + BUILT,
 )
 t = wf.add(
     "New email",
@@ -333,14 +386,27 @@ e = email(
 )
 wf.chain(t, s, c, x, ai, i)
 wf.link(i, e, 0)
+wf.section("Collect invoices", "Picks up new emails and loads your settings.", "New email", "Settings")
+wf.section("Read the PDFs", "Keeps PDF attachments only and extracts their text.", "PDF attachments only", "Read PDF")
+wf.section(
+    "Extract and send",
+    "The model fills in the invoice fields. Other documents are dropped.",
+    "Extract fields",
+    "Is an invoice?",
+    "Send to accounting",
+)
 wf.dump("02-ai-invoice-extraction")
 
 # ---------------------------------------------------------------- 3. Lead enrichment (French register)
 wf = WF("Lead enrichment with the French company register", "")
-wf.note(
-    "## Lead enrichment (France)\nReceives a lead from your website form (POST JSON with `company`, `email`, `message`), finds the company in the official French register (free, no key), and asks the model for a short lead brief. Returns the enriched lead and emails it to sales.\n\n**Setup:** SMTP and Anthropic credentials; edit **Settings**; point your form at the webhook URL.\n\nMade by SDK Enterprises · sdk.enterprises"
+wf.overview(
+    "Lead enrichment with the French company register",
+    "Your website form posts a lead as JSON (`company`, `email`, `message`) to the webhook. The workflow searches the official French company register (recherche-entreprises.api.gouv.fr, free, no key) and keeps the best match: SIREN, legal name, activity code, size band, city and latest revenue. The model then writes a short brief for sales, rates the fit against your offer and suggests questions for the first call. Sales receive the brief by email, and the form gets a JSON answer with the fit. Useful for French B2B teams who want context before calling back.",
+    "1. Add SMTP credentials to **Email sales** and an Anthropic credential to the model node.\n2. In **Settings**, set the sender, the sales address and a one-line description of your offer.\n3. Activate the workflow and point your form at the production URL of **Receive lead**.",
+    "Add a CRM node after **Write lead brief** to create the contact. Limits: only companies registered in France are found. Without a match, the brief relies on the lead's own message. "
+    + BUILT,
 )
-w = webhook(wf, "lead-enrichment")
+w = webhook(wf, "lead-enrichment", "Receive lead")
 s = settings(
     wf,
     {
@@ -353,14 +419,14 @@ h = http_get(
     wf,
     "Find in register",
     "https://recherche-entreprises.api.gouv.fr/search",
-    {"q": "={{ $('Webhook').item.json.body.company }}", "per_page": "3", "etat_administratif": "A"},
+    {"q": "={{ $('Receive lead').item.json.body.company }}", "per_page": "3", "etat_administratif": "A"},
 )
 c = code(
     wf,
     "Best match",
     r"""// Keep the best register match and the fields sales cares about.
 const BANDS = {NN:'not an employer','00':'0','01':'1-2','02':'3-5','03':'6-9','11':'10-19','12':'20-49','21':'50-99','22':'100-199','31':'200-249','32':'250-499','41':'500-999','42':'1000-1999','51':'2000-4999','52':'5000-9999','53':'10000+'};
-const lead = $('Webhook').first().json.body ?? {};
+const lead = $('Receive lead').first().json.body ?? {};
 const r = ($input.first().json.results ?? [])[0];
 if (!r) return [{ json: { lead, company: null } }];
 const years = Object.keys(r.finances ?? {}).sort();
@@ -387,16 +453,31 @@ e = email(
     "=New lead ({{ $json.output.fit }} fit): {{ $('Best match').item.json.company?.name || $('Best match').item.json.lead.company }}",
     "=<p>{{ $json.output.brief }}</p><p><b>Questions to ask:</b> {{ $json.output.questions.join(' / ') }}</p><p>Register: <a href='{{ $('Best match').item.json.company?.register_url }}'>{{ $('Best match').item.json.company?.siren }}</a> · {{ $('Best match').item.json.company?.headcount }} staff · NAF {{ $('Best match').item.json.company?.naf }}</p><p>From: {{ $('Best match').item.json.lead.email }}</p>",
 )
-r = respond(wf, "={{ { ok: true, fit: $('Write lead brief').first().json.output.fit } }}")
+r = respond(wf, "={{ { ok: true, fit: $('Write lead brief').first().json.output.fit } }}", "Return enriched lead")
 wf.chain(w, s, h, c, ai, e, r)
+wf.section("Receive the lead", "Takes the form submission and loads your settings.", "Receive lead", "Settings")
+wf.section(
+    "Look up the company", "Searches the French register and keeps the best match.", "Find in register", "Best match"
+)
+wf.section(
+    "Brief sales",
+    "The model writes the brief. Sales get it by email and the form gets an answer.",
+    "Write lead brief",
+    "Email sales",
+    "Return enriched lead",
+)
 wf.dump("03-lead-enrichment-france")
 
 # ---------------------------------------------------------------- 4. BODACC watch
 wf = WF("BODACC watch: legal events on your clients and suppliers", "")
-wf.note(
-    "## BODACC watch\nEvery weekday morning, checks the official BODACC for new announcements about the companies you list (clients, suppliers, prospects): insolvency proceedings, sales, changes, removals, accounts filed. Emails you a digest when something new appears.\n\n**Setup:** SMTP credential; put your SIRENs in **Settings** (comma separated). No API key needed.\n\nMade by SDK Enterprises · sdk.enterprises"
+wf.overview(
+    "BODACC watch for your clients and suppliers",
+    "Every weekday at 7:00, reads the official BODACC open data (free, no key) for each SIREN on your list: clients, suppliers or prospects. It keeps announcements published in the last few days, such as insolvency proceedings, sales, changes, removals and filed accounts. When anything new appears, you get one digest email with a link to each announcement. When nothing changed, no email is sent. Useful for finance and sales teams who want early warning about a partner's legal events.",
+    "1. Add SMTP credentials to **Send digest**.\n2. In **Settings**, list your SIRENs separated by commas, then set the sender, the recipient and how many days back to look.\n3. Activate the workflow.",
+    "Change the timing in **Every weekday at 7:00**. Limits: invalid SIRENs are skipped, BODACC publishes announcements a few days after the event, and a lookback longer than the schedule gap can repeat an alert. "
+    + BUILT,
 )
-t = schedule(wf, "0 7 * * 1-5")
+t = schedule(wf, "0 7 * * 1-5", "Every weekday at 7:00")
 s = settings(
     wf,
     {
@@ -440,14 +521,29 @@ i = if_true(wf, "Anything new?", "={{ $json.has_news }}")
 e = email(wf, "Send digest", "=BODACC: {{ $json.count }} new announcement(s) on your watch list", "={{ $json.html }}")
 wf.chain(t, s, c, h, c2, i)
 wf.link(i, e, 0)
+wf.section(
+    "Start and settings", "Runs each weekday morning and loads your watch list.", "Every weekday at 7:00", "Settings"
+)
+wf.section("Read BODACC", "One query per SIREN on the official open data.", "One item per SIREN", "Read BODACC")
+wf.section(
+    "Send the digest",
+    "Builds one email and sends it only when there is news.",
+    "Build digest",
+    "Anything new?",
+    "Send digest",
+)
 wf.dump("04-bodacc-watch")
 
 # ---------------------------------------------------------------- 5. BOAMP tender watch
 wf = WF("Public tender watch (BOAMP) with AI shortlist", "")
-wf.note(
-    "## Public tender watch (France)\nEvery weekday, searches new BOAMP public tenders for your keywords, drops expired ones, asks the model to shortlist the best fits for your company, and emails the shortlist.\n\n**Setup:** SMTP and Anthropic credentials; edit keywords and your profile in **Settings**. No BOAMP key needed.\n\nMade by SDK Enterprises · sdk.enterprises"
+wf.overview(
+    "Public tender watch (BOAMP) with an AI shortlist",
+    "Every weekday at 8:00, searches the BOAMP open data (French public tenders, free, no key) for notices whose subject matches your keywords and that were published in the last few days. Notices whose answer deadline has passed are dropped. The model then shortlists the tenders that fit your company profile and explains each choice in one line. You receive one email with the shortlist and links to the full notices. Useful for small suppliers who can't read the BOAMP every day.",
+    "1. Add SMTP credentials to **Send shortlist** and an Anthropic credential to the model node.\n2. In **Settings**, set your keywords (comma separated), a short company profile, the lookback in days, the sender and the recipient.\n3. Activate the workflow.",
+    "Add EU tenders (TED) with a second HTTP Request node. Limits: keywords are matched against the notice subject only, so always read the full notice before bidding. "
+    + BUILT,
 )
-t = schedule(wf, "0 8 * * 1-5")
+t = schedule(wf, "0 8 * * 1-5", "Every weekday at 8:00")
 s = settings(
     wf,
     {
@@ -504,14 +600,36 @@ e = email(wf, "Send shortlist", "=Tender shortlist: {{ $json.count }} match(es)"
 wf.chain(t, s, c, h, c2, i)
 wf.link(i, ai, 0)
 wf.chain(ai, p, e)
+wf.section(
+    "Start and settings", "Runs each weekday morning and loads your keywords.", "Every weekday at 8:00", "Settings"
+)
+wf.section(
+    "Search BOAMP",
+    "Builds the query, searches and keeps open tenders.",
+    "Build query",
+    "Search BOAMP",
+    "Open tenders only",
+)
+wf.section(
+    "Shortlist and send",
+    "The model picks the best fits, sent to you in one email.",
+    "Any tenders?",
+    "Shortlist",
+    "Render email",
+    "Send shortlist",
+)
 wf.dump("05-boamp-tender-watch")
 
 # ---------------------------------------------------------------- 6. News digest
 wf = WF("Weekly AI news digest from RSS feeds", "")
-wf.note(
-    "## Weekly news digest\nEvery Monday, reads your RSS feeds, keeps last week's articles, and asks the model for a short digest with the 5 items that matter for your business.\n\n**Setup:** SMTP and Anthropic credentials; list feeds and your focus in **Settings**.\n\nMade by SDK Enterprises · sdk.enterprises"
+wf.overview(
+    "Weekly AI news digest from RSS feeds",
+    "Every Monday at 7:00, reads each RSS feed in your list, keeps the articles from the last seven days and sends their titles and snippets to the model. The model writes a short digest in your language with the five items that matter most for your focus, each with a link and a line on why it matters. You get the digest by email. Useful for owners and teams who want to follow a topic, such as AI regulation, without reading every feed.",
+    "1. Add SMTP credentials to **Send digest** and an Anthropic credential to the model node.\n2. In **Settings**, list your feed URLs (comma separated), your focus, the digest language, the sender and the recipient.\n3. Activate the workflow.",
+    "Change the day in **Every Monday at 7:00**, or post the digest to Slack or Teams instead of email. Limits: articles without a publication date are skipped, and a feed that fails to load stops the run. "
+    + BUILT,
 )
-t = schedule(wf, "0 7 * * 1")
+t = schedule(wf, "0 7 * * 1", "Every Monday at 7:00")
 s = settings(
     wf,
     {
@@ -542,14 +660,27 @@ ai = wf.llm(
 )
 e = email(wf, "Send digest", "=Weekly digest: {{ $('Settings').first().json.focus }}", "={{ $json.text }}")
 wf.chain(t, s, c, r, c2, ai, e)
+wf.section("Start and settings", "Runs every Monday morning and loads your feeds.", "Every Monday at 7:00", "Settings")
+wf.section(
+    "Collect articles",
+    "Reads every feed and keeps last week's articles.",
+    "One item per feed",
+    "Read feed",
+    "Last 7 days",
+)
+wf.section("Write and send", "The model writes the digest, which goes out by email.", "Write digest", "Send digest")
 wf.dump("06-weekly-news-digest")
 
 # ---------------------------------------------------------------- 7. Support reply drafts
 wf = WF("AI support reply drafts from a web form", "")
-wf.note(
-    "## Support reply drafts\nYour support form posts JSON (`name`, `email`, `message`) to the webhook. The model answers from YOUR FAQ only, flags what it can't answer, and emails the draft to your team to review and send. Nothing is sent to the customer automatically.\n\n**Setup:** SMTP and Anthropic credentials; paste your FAQ in **Settings**.\n\nMade by SDK Enterprises · sdk.enterprises"
+wf.overview(
+    "AI support reply drafts from a web form",
+    "Your support form posts JSON (`name`, `email`, `message`) to the webhook. The model answers using only the FAQ you paste in **Settings** and lists anything it could not answer. Your team receives the customer's message and the draft by email, flagged when a human is needed. Nothing is sent to the customer automatically, so a person always reviews the answer. Useful for small teams who answer the same questions every day.",
+    "1. Add SMTP credentials to **Email draft to team** and an Anthropic credential to the model node.\n2. In **Settings**, paste your FAQ and set the sender and the team address.\n3. Activate the workflow and point your form at the production URL of **Receive support request**.",
+    "Send the draft to your helpdesk or Slack instead of email. Limits: answers are only as good as your FAQ, and the form receives a simple acknowledgement, not the answer. "
+    + BUILT,
 )
-w = webhook(wf, "support-draft")
+w = webhook(wf, "support-draft", "Receive support request")
 s = settings(
     wf,
     {
@@ -560,7 +691,7 @@ s = settings(
 )
 ai = wf.llm(
     "Draft reply",
-    "=Our FAQ:\n{{ $('Settings').first().json.faq }}\n\nCustomer {{ $('Webhook').item.json.body.name }} wrote:\n{{ $('Webhook').item.json.body.message }}\n\nUse only facts from the FAQ.",
+    "=Our FAQ:\n{{ $('Settings').first().json.faq }}\n\nCustomer {{ $('Receive support request').item.json.body.name }} wrote:\n{{ $('Receive support request').item.json.body.message }}\n\nUse only facts from the FAQ.",
     obj(
         answerable=flag("True only if the FAQ covers the question"),
         reply=text("Friendly reply in the customer's language"),
@@ -570,23 +701,37 @@ ai = wf.llm(
 e = email(
     wf,
     "Email draft to team",
-    "=Draft reply for {{ $('Webhook').item.json.body.email }}{{ $json.output.answerable ? '' : ' (needs a human)' }}",
-    "=<p><b>Customer:</b> {{ $('Webhook').item.json.body.name }} &lt;{{ $('Webhook').item.json.body.email }}&gt;</p><blockquote>{{ $('Webhook').item.json.body.message }}</blockquote><p><b>Draft:</b></p><pre style='white-space:pre-wrap'>{{ $json.output.reply }}</pre><p><b>To check:</b> {{ $json.output.missing }}</p>",
+    "=Draft reply for {{ $('Receive support request').item.json.body.email }}{{ $json.output.answerable ? '' : ' (needs a human)' }}",
+    "=<p><b>Customer:</b> {{ $('Receive support request').item.json.body.name }} &lt;{{ $('Receive support request').item.json.body.email }}&gt;</p><blockquote>{{ $('Receive support request').item.json.body.message }}</blockquote><p><b>Draft:</b></p><pre style='white-space:pre-wrap'>{{ $json.output.reply }}</pre><p><b>To check:</b> {{ $json.output.missing }}</p>",
 )
-r = respond(wf, "={{ { ok: true } }}")
+r = respond(wf, "={{ { ok: true } }}", "Confirm receipt")
 wf.chain(w, s, ai, e, r)
+wf.section(
+    "Receive the request", "Takes the form submission and loads your FAQ.", "Receive support request", "Settings"
+)
+wf.section(
+    "Draft and hand over",
+    "The model drafts from your FAQ, then your team reviews it.",
+    "Draft reply",
+    "Email draft to team",
+    "Confirm receipt",
+)
 wf.dump("07-support-reply-drafts")
 
 # ---------------------------------------------------------------- 8. Meeting notes
 wf = WF("Meeting transcript to summary and action items", "")
-wf.note(
-    "## Meeting notes to actions\nPOST a transcript (`title`, `transcript`, `attendees`) to the webhook, from your recorder or by hand. The model returns a summary, decisions and action items with owners and dates, emailed to the attendees' list you set.\n\n**Setup:** SMTP and Anthropic credentials; edit **Settings**.\n\nMade by SDK Enterprises · sdk.enterprises"
+wf.overview(
+    "Meeting transcript to summary and action items",
+    "POST a meeting transcript as JSON (`title`, `transcript`, `attendees`) to the webhook, from your recording tool or by hand. The model returns a short summary, the decisions taken and the action items with an owner and a due date, using only what was said. The notes are formatted as an email and sent to the address you set, and the caller gets the action items back as JSON. Useful for teams who lose decisions between meetings.",
+    "1. Add SMTP credentials to **Email notes** and an Anthropic credential to the model node.\n2. In **Settings**, set the sender, the recipient list and the notes language.\n3. Activate the workflow and send transcripts to the production URL of **Receive transcript**.",
+    "Create tasks in your project tool from the action items. Limits: transcripts longer than 30,000 characters are cut, and an action shows 'unassigned' or 'no date' when nobody said who or when. "
+    + BUILT,
 )
-w = webhook(wf, "meeting-notes")
+w = webhook(wf, "meeting-notes", "Receive transcript")
 s = settings(wf, {"alert_from": "n8n@example.com", "alert_to": "team@example.com", "language": "English"})
 ai = wf.llm(
     "Summarise meeting",
-    "=Meeting: {{ $('Webhook').item.json.body.title }}\nAttendees: {{ $('Webhook').item.json.body.attendees }}\nTranscript:\n{{ String($('Webhook').item.json.body.transcript || '').slice(0, 30000) }}\n\nWrite in {{ $('Settings').first().json.language }}. Only include what was actually said.",
+    "=Meeting: {{ $('Receive transcript').item.json.body.title }}\nAttendees: {{ $('Receive transcript').item.json.body.attendees }}\nTranscript:\n{{ String($('Receive transcript').item.json.body.transcript || '').slice(0, 30000) }}\n\nWrite in {{ $('Settings').first().json.language }}. Only include what was actually said.",
     obj(
         summary=text("5 sentences max"),
         decisions=items({"type": "string"}),
@@ -601,13 +746,22 @@ ai = wf.llm(
 )
 p = code(
     wf,
-    "Render",
+    "Format notes",
     r"""const d = $input.first().json.output ?? {};
 const li = a => (a ?? []).map(x => `<li>${typeof x === 'string' ? x : `${x.what} (${x.owner}, ${x.due})`}</li>`).join('');
 return [{ json: { ...d, html: `<p>${d.summary ?? ''}</p><h3>Decisions</h3><ul>${li(d.decisions)}</ul><h3>Actions</h3><ul>${li(d.actions)}</ul>` } }];""",
 )
-e = email(wf, "Email notes", "=Notes: {{ $('Webhook').first().json.body.title }}", "={{ $json.html }}")
-r = respond(wf, "={{ { ok: true, actions: $('Render').first().json.actions } }}")
+e = email(wf, "Email notes", "=Notes: {{ $('Receive transcript').first().json.body.title }}", "={{ $json.html }}")
+r = respond(wf, "={{ { ok: true, actions: $('Format notes').first().json.actions } }}", "Return action items")
 wf.chain(w, s, ai, p, e, r)
+wf.section("Receive the transcript", "Takes the transcript and loads your settings.", "Receive transcript", "Settings")
+wf.section(
+    "Summarise and share",
+    "The model extracts decisions and actions. Notes go out by email.",
+    "Summarise meeting",
+    "Format notes",
+    "Email notes",
+    "Return action items",
+)
 wf.dump("08-meeting-notes-to-actions")
 print("built", len(os.listdir(OUT)))

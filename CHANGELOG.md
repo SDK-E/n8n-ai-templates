@@ -4,10 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Every template now follows n8n's template guidelines: a yellow overview note in the top-left corner with "How it works", "Setup" and "Customization" (100-300 words, including limits), white section notes over each group of nodes, and descriptive node names (for example **Receive lead** instead of **Webhook**).
+- The validator enforces these note rules (overview headings and length, every node inside a section note, no overlapping sections, short section notes).
+
 ### Fixed
 
-- Webhook nodes now use version 2.2, so the lead enrichment, support reply and meeting notes templates open cleanly in the current n8n release (2.50.9). Version 2.3 only exists in n8n-nodes-base 3.x, which is published ahead of the n8n app.
-- Validation now checks against the node packages that ship with the latest released n8n app instead of the newest n8n-nodes-base on npm (`N8N_VERSION` selects another release).
+- Templates import cleanly on both supported n8n lines, n8n 3 (Docker, n8n Cloud) and n8n 2 (npm, maintenance). Validation now checks every node against both lines and requires the newest version they share. The Webhook nodes in the lead enrichment, support reply and meeting notes templates move from 2.3 (n8n 3 only) to 2.2.
 
 ## [0.1.0] - 2026-12-10
 

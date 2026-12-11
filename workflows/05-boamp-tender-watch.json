@@ -3,17 +3,18 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Public tender watch (France)\nEvery weekday, searches new BOAMP public tenders for your keywords, drops expired ones, asks the model to shortlist the best fits for your company, and emails the shortlist.\n\n**Setup:** SMTP and Anthropic credentials; edit keywords and your profile in **Settings**. No BOAMP key needed.\n\nMade by SDK Enterprises · sdk.enterprises",
-        "height": 260,
-        "width": 520
+        "content": "## Public tender watch (BOAMP) with an AI shortlist\n\n### How it works\nEvery weekday at 8:00, searches the BOAMP open data (French public tenders, free, no key) for notices whose subject matches your keywords and that were published in the last few days. Notices whose answer deadline has passed are dropped. The model then shortlists the tenders that fit your company profile and explains each choice in one line. You receive one email with the shortlist and links to the full notices. Useful for small suppliers who can't read the BOAMP every day.\n\n### Setup\n1. Add SMTP credentials to **Send shortlist** and an Anthropic credential to the model node.\n2. In **Settings**, set your keywords (comma separated), a short company profile, the lookback in days, the sender and the recipient.\n3. Activate the workflow.\n\n### Customization\nAdd EU tenders (TED) with a second HTTP Request node. Limits: keywords are matched against the notice subject only, so always read the full notice before bidding. Built for n8n 3.5 and n8n 2.50.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 520,
+        "width": 480,
+        "color": 1
       },
-      "id": "1ca8c919-9a32-5bee-b31e-cad7c3a4e4da",
-      "name": "Read me",
+      "id": "6a88db58-2849-531a-b32c-7a6e557b6b77",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -40,
-        20
+        -560,
+        0
       ]
     },
     {
@@ -27,8 +28,8 @@
           ]
         }
       },
-      "id": "a033763a-affb-534a-894f-62dfc6daa5e0",
-      "name": "Schedule",
+      "id": "681f172d-5a6c-5f1b-918c-9e2cda41b01a",
+      "name": "Every weekday at 8:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.4,
       "position": [
@@ -245,7 +246,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1680,
+        1760,
         300
       ]
     },
@@ -265,7 +266,7 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        1920,
+        2000,
         300
       ],
       "credentials": {
@@ -274,6 +275,54 @@
           "name": "SMTP account"
         }
       }
+    },
+    {
+      "parameters": {
+        "content": "## Start and settings\nRuns each weekday morning and loads your keywords.",
+        "height": 300,
+        "width": 420,
+        "color": 7
+      },
+      "id": "e3d1fbf7-cf73-545e-b5da-fa80ec9babaf",
+      "name": "Section: Start and settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Search BOAMP\nBuilds the query, searches and keeps open tenders.",
+        "height": 300,
+        "width": 660,
+        "color": 7
+      },
+      "id": "9af313af-425d-5c3d-9e1c-10239154803f",
+      "name": "Section: Search BOAMP",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Shortlist and send\nThe model picks the best fits, sent to you in one email.",
+        "height": 520,
+        "width": 980,
+        "color": 7
+      },
+      "id": "14ea15df-1d44-5d65-8883-8104799aafc2",
+      "name": "Section: Shortlist and send",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        140
+      ]
     }
   ],
   "connections": {
@@ -299,7 +348,7 @@
         ]
       ]
     },
-    "Schedule": {
+    "Every weekday at 8:00": {
       "main": [
         [
           {

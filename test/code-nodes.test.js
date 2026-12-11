@@ -60,11 +60,11 @@ test("Lead enrichment: maps the best register match", () => {
     "03-lead-enrichment-france",
     "Best match",
     [{ json: { results: [{ siren: "552100554", nom_complet: "N", tranche_effectif_salarie: "11", finances: { 2024: { ca: 5 } }, siege: { libelle_commune: "PARIS" } }] } }],
-    { Webhook: [{ json: { body: { company: "N", email: "a@b.c" } } }] },
+    { "Receive lead": [{ json: { body: { company: "N", email: "a@b.c" } } }] },
   );
   assert.equal(m[0].json.company.headcount, "10-19");
   assert.equal(m[0].json.company.revenue, 5);
-  const none = run("03-lead-enrichment-france", "Best match", [{ json: { results: [] } }], { Webhook: [{ json: { body: {} } }] });
+  const none = run("03-lead-enrichment-france", "Best match", [{ json: { results: [] } }], { "Receive lead": [{ json: { body: {} } }] });
   assert.equal(none[0].json.company, null);
 });
 
@@ -85,7 +85,7 @@ test("News digest: keeps the last 7 days", () => {
 });
 
 test("Meeting notes: renders actions with owner and date", () => {
-  const mr = run("08-meeting-notes-to-actions", "Render", [
+  const mr = run("08-meeting-notes-to-actions", "Format notes", [
     { json: { output: { summary: "S", decisions: ["D"], actions: [{ what: "W", owner: "O", due: "x" }] } } },
   ]);
   assert.match(mr[0].json.html, /W \(O, x\)/);

@@ -3,17 +3,18 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## BODACC watch\nEvery weekday morning, checks the official BODACC for new announcements about the companies you list (clients, suppliers, prospects): insolvency proceedings, sales, changes, removals, accounts filed. Emails you a digest when something new appears.\n\n**Setup:** SMTP credential; put your SIRENs in **Settings** (comma separated). No API key needed.\n\nMade by SDK Enterprises · sdk.enterprises",
-        "height": 260,
-        "width": 520
+        "content": "## BODACC watch for your clients and suppliers\n\n### How it works\nEvery weekday at 7:00, reads the official BODACC open data (free, no key) for each SIREN on your list: clients, suppliers or prospects. It keeps announcements published in the last few days, such as insolvency proceedings, sales, changes, removals and filed accounts. When anything new appears, you get one digest email with a link to each announcement. When nothing changed, no email is sent. Useful for finance and sales teams who want early warning about a partner's legal events.\n\n### Setup\n1. Add SMTP credentials to **Send digest**.\n2. In **Settings**, list your SIRENs separated by commas, then set the sender, the recipient and how many days back to look.\n3. Activate the workflow.\n\n### Customization\nChange the timing in **Every weekday at 7:00**. Limits: invalid SIRENs are skipped, BODACC publishes announcements a few days after the event, and a lookback longer than the schedule gap can repeat an alert. Built for n8n 3.5 and n8n 2.50.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 520,
+        "width": 480,
+        "color": 1
       },
-      "id": "39fbce8b-4239-551f-a0aa-7e4ed958f41d",
-      "name": "Read me",
+      "id": "5e5c63db-bdce-5e58-b974-894a724fc6b5",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -40,
-        20
+        -560,
+        0
       ]
     },
     {
@@ -27,8 +28,8 @@
           ]
         }
       },
-      "id": "1c44ea55-18a2-5a8c-84f7-acfd7afaecb5",
-      "name": "Schedule",
+      "id": "22105193-09e1-59d8-9744-5592d391a46f",
+      "name": "Every weekday at 7:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.4,
       "position": [
@@ -196,10 +197,58 @@
           "name": "SMTP account"
         }
       }
+    },
+    {
+      "parameters": {
+        "content": "## Start and settings\nRuns each weekday morning and loads your watch list.",
+        "height": 300,
+        "width": 420,
+        "color": 7
+      },
+      "id": "264ac540-a9bf-569b-8539-76bbd0e23854",
+      "name": "Section: Start and settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Read BODACC\nOne query per SIREN on the official open data.",
+        "height": 300,
+        "width": 420,
+        "color": 7
+      },
+      "id": "8ecafa65-9654-572f-894e-2778a1239d99",
+      "name": "Section: Read BODACC",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Send the digest\nBuilds one email and sends it only when there is news.",
+        "height": 300,
+        "width": 660,
+        "color": 7
+      },
+      "id": "0a89b7df-9f3c-538f-a838-080e59535ccf",
+      "name": "Section: Send the digest",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        920,
+        140
+      ]
     }
   ],
   "connections": {
-    "Schedule": {
+    "Every weekday at 7:00": {
       "main": [
         [
           {
