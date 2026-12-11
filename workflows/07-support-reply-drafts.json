@@ -4,7 +4,7 @@
     {
       "parameters": {
         "content": "## AI support reply drafts from a web form\n\n### How it works\nYour support form posts JSON (`name`, `email`, `message`) to the webhook. The model answers using only the FAQ you paste in **Settings** and lists anything it could not answer. Your team receives the customer's message and the draft by email, flagged when a human is needed. Nothing is sent to the customer automatically, so a person always reviews the answer. Useful for small teams who answer the same questions every day.\n\n### Setup\n1. Add SMTP credentials to **Email draft to team** and an Anthropic credential to the model node.\n2. In **Settings**, paste your FAQ and set the sender and the team address.\n3. Activate the workflow and point your form at the production URL of **Receive support request**.\n\n### Customization\nSend the draft to your helpdesk or Slack instead of email. Limits: answers are only as good as your FAQ, and the form receives a simple acknowledgement, not the answer. Built for n8n 3.5 and n8n 2.50.\n\nMade by SDK Enterprises · sdk.enterprises",
-        "height": 688,
+        "height": 520,
         "width": 480,
         "color": 1
       },
@@ -141,7 +141,7 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        720,
+        800,
         300
       ],
       "credentials": {
@@ -162,7 +162,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        960,
+        1040,
         300
       ]
     },
@@ -186,7 +186,7 @@
       "parameters": {
         "content": "## Draft and hand over\nThe model drafts from your FAQ, then your team reviews it.",
         "height": 520,
-        "width": 660,
+        "width": 740,
         "color": 7
       },
       "id": "f7a57838-5cce-5806-afc5-66e2bbad577a",

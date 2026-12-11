@@ -4,7 +4,7 @@
     {
       "parameters": {
         "content": "## Weekly AI news digest from RSS feeds\n\n### How it works\nEvery Monday at 7:00, reads each RSS feed in your list, keeps the articles from the last seven days and sends their titles and snippets to the model. The model writes a short digest in your language with the five items that matter most for your focus, each with a link and a line on why it matters. You get the digest by email. Useful for owners and teams who want to follow a topic, such as AI regulation, without reading every feed.\n\n### Setup\n1. Add SMTP credentials to **Send digest** and an Anthropic credential to the model node.\n2. In **Settings**, list your feed URLs (comma separated), your focus, the digest language, the sender and the recipient.\n3. Activate the workflow.\n\n### Customization\nChange the day in **Every Monday at 7:00**, or post the digest to Slack or Teams instead of email. Limits: articles without a publication date are skipped, and a feed that fails to load stops the run. Built for n8n 3.5 and n8n 2.50.\n\nMade by SDK Enterprises · sdk.enterprises",
-        "height": 688,
+        "height": 520,
         "width": 480,
         "color": 1
       },
@@ -183,7 +183,7 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        1440,
+        1520,
         300
       ],
       "credentials": {
@@ -229,7 +229,7 @@
       "parameters": {
         "content": "## Write and send\nThe model writes the digest, which goes out by email.",
         "height": 520,
-        "width": 420,
+        "width": 500,
         "color": 7
       },
       "id": "f0acd7b3-6cba-5d23-b0a6-00d82f22cc40",

@@ -4,7 +4,7 @@
     {
       "parameters": {
         "content": "## Public tender watch (BOAMP) with an AI shortlist\n\n### How it works\nEvery weekday at 8:00, searches the BOAMP open data (French public tenders, free, no key) for notices whose subject matches your keywords and that were published in the last few days. Notices whose answer deadline has passed are dropped. The model then shortlists the tenders that fit your company profile and explains each choice in one line. You receive one email with the shortlist and links to the full notices. Useful for small suppliers who can't read the BOAMP every day.\n\n### Setup\n1. Add SMTP credentials to **Send shortlist** and an Anthropic credential to the model node.\n2. In **Settings**, set your keywords (comma separated), a short company profile, the lookback in days, the sender and the recipient.\n3. Activate the workflow.\n\n### Customization\nAdd EU tenders (TED) with a second HTTP Request node. Limits: keywords are matched against the notice subject only, so always read the full notice before bidding. Built for n8n 3.5 and n8n 2.50.\n\nMade by SDK Enterprises · sdk.enterprises",
-        "height": 688,
+        "height": 520,
         "width": 480,
         "color": 1
       },
@@ -246,7 +246,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1680,
+        1760,
         300
       ]
     },
@@ -266,7 +266,7 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        1920,
+        2000,
         300
       ],
       "credentials": {
@@ -312,7 +312,7 @@
       "parameters": {
         "content": "## Shortlist and send\nThe model picks the best fits, sent to you in one email.",
         "height": 520,
-        "width": 900,
+        "width": 980,
         "color": 7
       },
       "id": "14ea15df-1d44-5d65-8883-8104799aafc2",

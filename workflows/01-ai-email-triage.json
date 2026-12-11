@@ -4,7 +4,7 @@
     {
       "parameters": {
         "content": "## AI email triage\n\n### How it works\nChecks an IMAP mailbox for new emails. For each one, the model returns a category from your list, an urgency flag, a one-line summary and a short reply draft. A structured output parser checks the answer against a JSON schema, so later nodes always get the same fields. Urgent emails trigger an alert email to you with the summary and the draft; nothing is sent to the original sender. Useful for founders and small teams who share one inbox and need to spot what can't wait.\n\n### Setup\n1. Add IMAP credentials to **New email** and SMTP credentials to **Email urgent alert**.\n2. Add an Anthropic credential to the model node, or swap it for any chat model.\n3. In **Settings**, set the alert sender and recipient, your categories and the summary language.\n4. Activate the workflow.\n\n### Customization\nRoute non-urgent emails to a sheet or your CRM from the false branch of **Urgent?**. Limits: emails longer than 6,000 characters are cut before classification, and attachments are ignored. Built for n8n 3.5 and n8n 2.50.\n\nMade by SDK Enterprises · sdk.enterprises",
-        "height": 712,
+        "height": 560,
         "width": 480,
         "color": 1
       },
@@ -165,7 +165,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        720,
+        800,
         300
       ]
     },
@@ -185,7 +185,7 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        960,
+        1040,
         300
       ],
       "credentials": {
@@ -215,7 +215,7 @@
       "parameters": {
         "content": "## Classify and alert\nThe model labels the email. Urgent ones reach you with a reply draft.",
         "height": 520,
-        "width": 660,
+        "width": 740,
         "color": 7
       },
       "id": "8ad3ccab-0359-5a8b-bd67-cf97adc38aeb",

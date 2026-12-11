@@ -4,7 +4,7 @@
     {
       "parameters": {
         "content": "## Lead enrichment with the French company register\n\n### How it works\nYour website form posts a lead as JSON (`company`, `email`, `message`) to the webhook. The workflow searches the official French company register (recherche-entreprises.api.gouv.fr, free, no key) and keeps the best match: SIREN, legal name, activity code, size band, city and latest revenue. The model then writes a short brief for sales, rates the fit against your offer and suggests questions for the first call. Sales receive the brief by email, and the form gets a JSON answer with the fit. Useful for French B2B teams who want context before calling back.\n\n### Setup\n1. Add SMTP credentials to **Email sales** and an Anthropic credential to the model node.\n2. In **Settings**, set the sender, the sales address and a one-line description of your offer.\n3. Activate the workflow and point your form at the production URL of **Receive lead**.\n\n### Customization\nAdd a CRM node after **Write lead brief** to create the contact. Limits: only companies registered in France are found. Without a match, the brief relies on the lead's own message. Built for n8n 3.5 and n8n 2.50.\n\nMade by SDK Enterprises · sdk.enterprises",
-        "height": 736,
+        "height": 580,
         "width": 480,
         "color": 1
       },
@@ -187,7 +187,7 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        1200,
+        1280,
         300
       ],
       "credentials": {
@@ -208,7 +208,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1440,
+        1520,
         300
       ]
     },
@@ -248,7 +248,7 @@
       "parameters": {
         "content": "## Brief sales\nThe model writes the brief. Sales get it by email and the form gets an answer.",
         "height": 520,
-        "width": 660,
+        "width": 740,
         "color": 7
       },
       "id": "7a26e44a-a586-5a5f-822f-a76687755d5d",

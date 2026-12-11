@@ -6,6 +6,8 @@ import uuid
 from itertools import pairwise
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "workflows")
+# Extra horizontal room after an LLM chain node, which n8n draws wider than other nodes.
+LLM_EXTRA_WIDTH = 80
 BUILT = "Built for n8n 3.5 and n8n 2.50."
 MODEL = {"__rl": True, "mode": "id", "value": "claude-sonnet-5-5"}
 
@@ -71,11 +73,11 @@ class WF:
         if customize:
             text += f"\n### Customization\n{customize}\n"
         text += "\nMade by SDK Enterprises · sdk.enterprises"
-        lines = sum(1 + len(line) // 60 for line in text.splitlines())
+        lines = sum(1 + len(line) // 80 for line in text.splitlines())
         self.add(
             "Overview",
             "n8n-nodes-base.stickyNote",
-            {"content": text, "height": max(320, 24 * lines + 40), "width": 480, "color": 1},
+            {"content": text, "height": max(320, 20 * lines + 60), "width": 480, "color": 1},
             pos=[-560, 0],
         )
 
@@ -129,6 +131,7 @@ class WF:
                 pos=[self.x - 40, 520],
             )
             self.link(parser, name, kind="ai_outputParser")
+        self.x += LLM_EXTRA_WIDTH  # chain nodes are drawn wider than other nodes
         return name
 
     def dump(self, slug):

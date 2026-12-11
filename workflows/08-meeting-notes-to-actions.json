@@ -4,7 +4,7 @@
     {
       "parameters": {
         "content": "## Meeting transcript to summary and action items\n\n### How it works\nPOST a meeting transcript as JSON (`title`, `transcript`, `attendees`) to the webhook, from your recording tool or by hand. The model returns a short summary, the decisions taken and the action items with an owner and a due date, using only what was said. The notes are formatted as an email and sent to the address you set, and the caller gets the action items back as JSON. Useful for teams who lose decisions between meetings.\n\n### Setup\n1. Add SMTP credentials to **Email notes** and an Anthropic credential to the model node.\n2. In **Settings**, set the sender, the recipient list and the notes language.\n3. Activate the workflow and send transcripts to the production URL of **Receive transcript**.\n\n### Customization\nCreate tasks in your project tool from the action items. Limits: transcripts longer than 30,000 characters are cut, and an action shows 'unassigned' or 'no date' when nobody said who or when. Built for n8n 3.5 and n8n 2.50.\n\nMade by SDK Enterprises · sdk.enterprises",
-        "height": 688,
+        "height": 520,
         "width": 480,
         "color": 1
       },
@@ -134,7 +134,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        720,
+        800,
         300
       ]
     },
@@ -154,7 +154,7 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        960,
+        1040,
         300
       ],
       "credentials": {
@@ -175,7 +175,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1200,
+        1280,
         300
       ]
     },
@@ -199,7 +199,7 @@
       "parameters": {
         "content": "## Summarise and share\nThe model extracts decisions and actions. Notes go out by email.",
         "height": 520,
-        "width": 900,
+        "width": 980,
         "color": 7
       },
       "id": "5247a626-2831-5682-ac30-67c7d745c2a8",
