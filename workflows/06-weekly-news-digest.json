@@ -3,17 +3,18 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Weekly news digest\nEvery Monday, reads your RSS feeds, keeps last week's articles, and asks the model for a short digest with the 5 items that matter for your business.\n\n**Setup:** SMTP and Anthropic credentials; list feeds and your focus in **Settings**.\n\nMade by SDK Enterprises · sdk.enterprises",
-        "height": 260,
-        "width": 520
+        "content": "## Weekly AI news digest from RSS feeds\n\n### How it works\nEvery Monday at 7:00, reads each RSS feed in your list, keeps the articles from the last seven days and sends their titles and snippets to the model. The model writes a short digest in your language with the five items that matter most for your focus, each with a link and a line on why it matters. You get the digest by email. Useful for owners and teams who want to follow a topic, such as AI regulation, without reading every feed.\n\n### Setup\n1. Add SMTP credentials to **Send digest** and an Anthropic credential to the model node.\n2. In **Settings**, list your feed URLs (comma separated), your focus, the digest language, the sender and the recipient.\n3. Activate the workflow.\n\n### Customization\nChange the day in **Every Monday at 7:00**, or post the digest to Slack or Teams instead of email. Limits: articles without a publication date are skipped, and a feed that fails to load stops the run. Built for n8n 3.5 and n8n 2.50.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 688,
+        "width": 480,
+        "color": 1
       },
-      "id": "a786809c-bea1-5355-8678-e44f7b110183",
-      "name": "Read me",
+      "id": "58cbac50-2567-5216-97c8-3aa16ea9805a",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -40,
-        20
+        -560,
+        0
       ]
     },
     {
@@ -27,8 +28,8 @@
           ]
         }
       },
-      "id": "b74ab841-39f6-5b20-b3a0-8e8bd8065497",
-      "name": "Schedule",
+      "id": "540679fa-1a37-5389-8144-11774086c0d2",
+      "name": "Every Monday at 7:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.4,
       "position": [
@@ -191,6 +192,54 @@
           "name": "SMTP account"
         }
       }
+    },
+    {
+      "parameters": {
+        "content": "## Start and settings\nRuns every Monday morning and loads your feeds.",
+        "height": 300,
+        "width": 420,
+        "color": 7
+      },
+      "id": "123b81ad-5239-5063-9d4f-c3eef139c253",
+      "name": "Section: Start and settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Collect articles\nReads every feed and keeps last week's articles.",
+        "height": 300,
+        "width": 660,
+        "color": 7
+      },
+      "id": "378184d5-1010-5323-b6b1-1bd1ca9e8d7f",
+      "name": "Section: Collect articles",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Write and send\nThe model writes the digest, which goes out by email.",
+        "height": 520,
+        "width": 420,
+        "color": 7
+      },
+      "id": "f0acd7b3-6cba-5d23-b0a6-00d82f22cc40",
+      "name": "Section: Write and send",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        140
+      ]
     }
   ],
   "connections": {
@@ -205,7 +254,7 @@
         ]
       ]
     },
-    "Schedule": {
+    "Every Monday at 7:00": {
       "main": [
         [
           {

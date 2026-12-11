@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    # Weekly run against the newest n8n release, so templates never fall behind.
+    # Weekly run against the newest n8n 3 and n8n 2 releases, so templates never fall behind.
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
@@ -36,7 +36,7 @@ jobs:
         run: ruff check scripts
       - name: Format
         run: ruff format --check scripts
-      - name: Fetch the latest n8n node definitions
+      - name: Fetch n8n 3 and n8n 2 node definitions
         run: scripts/fetch-n8n-nodes.sh
       - name: Workflows match the generator
         run: |

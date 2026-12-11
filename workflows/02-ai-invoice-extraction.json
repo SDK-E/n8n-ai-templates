@@ -3,17 +3,18 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## AI invoice data extraction\nWatches a mailbox for PDF invoices, extracts the text, asks the model for supplier, number, dates, amounts and VAT, and emails a clean summary to accounting.\n\n**Setup:** IMAP, SMTP and Anthropic credentials; edit **Settings**. Replace the last node with Google Sheets, your accounting tool or a database if you prefer.\n\nMade by SDK Enterprises · sdk.enterprises",
-        "height": 260,
-        "width": 520
+        "content": "## AI invoice data extraction\n\n### How it works\nWatches a mailbox for emails with PDF attachments. Each PDF is turned into text, and the model extracts the supplier, VAT number, invoice number, dates, currency and amounts. A structured output parser enforces the format, and the model is told to leave a field empty rather than guess. Documents that are not invoices stop at **Is an invoice?**; real invoices are emailed to accounting as a clean summary. Helps small businesses stop retyping supplier invoices.\n\n### Setup\n1. Add IMAP credentials to **New email** and SMTP credentials to **Send to accounting**.\n2. Add an Anthropic credential to the model node, or use another chat model.\n3. In **Settings**, set the sender, the accounting address and your default currency.\n4. Activate the workflow.\n\n### Customization\nReplace **Send to accounting** with Google Sheets, a database or your accounting tool. Limits: scanned PDFs without a text layer give no text, so nothing is extracted from them. Check amounts before booking them. Built for n8n 3.5 and n8n 2.50.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 736,
+        "width": 480,
+        "color": 1
       },
-      "id": "e0587692-6e08-5d96-86d5-47ece2a6263c",
-      "name": "Read me",
+      "id": "d01f85a2-0702-5b89-8bc4-cc91f57b46f7",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -40,
-        20
+        -560,
+        0
       ]
     },
     {
@@ -215,6 +216,54 @@
           "name": "SMTP account"
         }
       }
+    },
+    {
+      "parameters": {
+        "content": "## Collect invoices\nPicks up new emails and loads your settings.",
+        "height": 300,
+        "width": 420,
+        "color": 7
+      },
+      "id": "24783372-91bd-5e34-9bfd-d01809f2e0cb",
+      "name": "Section: Collect invoices",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Read the PDFs\nKeeps PDF attachments only and extracts their text.",
+        "height": 300,
+        "width": 420,
+        "color": 7
+      },
+      "id": "efb41398-9e2d-51ba-ba5d-7c2969a13aa2",
+      "name": "Section: Read the PDFs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Extract and send\nThe model fills in the invoice fields. Other documents are dropped.",
+        "height": 520,
+        "width": 660,
+        "color": 7
+      },
+      "id": "19aacd60-1de3-58a5-88a2-54515a2f891a",
+      "name": "Section: Extract and send",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        920,
+        140
+      ]
     }
   ],
   "connections": {

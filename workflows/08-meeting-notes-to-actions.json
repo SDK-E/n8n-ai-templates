@@ -3,17 +3,18 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Meeting notes to actions\nPOST a transcript (`title`, `transcript`, `attendees`) to the webhook, from your recorder or by hand. The model returns a summary, decisions and action items with owners and dates, emailed to the attendees' list you set.\n\n**Setup:** SMTP and Anthropic credentials; edit **Settings**.\n\nMade by SDK Enterprises · sdk.enterprises",
-        "height": 260,
-        "width": 520
+        "content": "## Meeting transcript to summary and action items\n\n### How it works\nPOST a meeting transcript as JSON (`title`, `transcript`, `attendees`) to the webhook, from your recording tool or by hand. The model returns a short summary, the decisions taken and the action items with an owner and a due date, using only what was said. The notes are formatted as an email and sent to the address you set, and the caller gets the action items back as JSON. Useful for teams who lose decisions between meetings.\n\n### Setup\n1. Add SMTP credentials to **Email notes** and an Anthropic credential to the model node.\n2. In **Settings**, set the sender, the recipient list and the notes language.\n3. Activate the workflow and send transcripts to the production URL of **Receive transcript**.\n\n### Customization\nCreate tasks in your project tool from the action items. Limits: transcripts longer than 30,000 characters are cut, and an action shows 'unassigned' or 'no date' when nobody said who or when. Built for n8n 3.5 and n8n 2.50.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 688,
+        "width": 480,
+        "color": 1
       },
-      "id": "c52e4ff6-5a1b-5131-89c4-864728db0b5c",
-      "name": "Read me",
+      "id": "da382099-5561-58f1-8420-c2d2bc8097c6",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -40,
-        20
+        -560,
+        0
       ]
     },
     {
@@ -23,8 +24,8 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "89b43eec-e7f6-59ff-990f-6c8bb6158fd3",
-      "name": "Webhook",
+      "id": "f8eb3d38-7722-5c74-894d-9afc9567bf16",
+      "name": "Receive transcript",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -72,7 +73,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=Meeting: {{ $('Webhook').item.json.body.title }}\nAttendees: {{ $('Webhook').item.json.body.attendees }}\nTranscript:\n{{ String($('Webhook').item.json.body.transcript || '').slice(0, 30000) }}\n\nWrite in {{ $('Settings').first().json.language }}. Only include what was actually said.",
+        "text": "=Meeting: {{ $('Receive transcript').item.json.body.title }}\nAttendees: {{ $('Receive transcript').item.json.body.attendees }}\nTranscript:\n{{ String($('Receive transcript').item.json.body.transcript || '').slice(0, 30000) }}\n\nWrite in {{ $('Settings').first().json.language }}. Only include what was actually said.",
         "hasOutputParser": true
       },
       "id": "7e3bac9f-f599-5dfa-b2fb-8ec8012461d9",
@@ -128,8 +129,8 @@
       "parameters": {
         "jsCode": "const d = $input.first().json.output ?? {};\nconst li = a => (a ?? []).map(x => `<li>${typeof x === 'string' ? x : `${x.what} (${x.owner}, ${x.due})`}</li>`).join('');\nreturn [{ json: { ...d, html: `<p>${d.summary ?? ''}</p><h3>Decisions</h3><ul>${li(d.decisions)}</ul><h3>Actions</h3><ul>${li(d.actions)}</ul>` } }];"
       },
-      "id": "269bd6c1-deb0-5f6e-b359-07a894378b9e",
-      "name": "Render",
+      "id": "89423c54-b719-5ab8-ad26-a7f47ff6e46d",
+      "name": "Format notes",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -141,7 +142,7 @@
       "parameters": {
         "fromEmail": "={{ $('Settings').first().json.alert_from }}",
         "toEmail": "={{ $('Settings').first().json.alert_to }}",
-        "subject": "=Notes: {{ $('Webhook').first().json.body.title }}",
+        "subject": "=Notes: {{ $('Receive transcript').first().json.body.title }}",
         "emailFormat": "html",
         "html": "={{ $json.html }}",
         "options": {
@@ -166,16 +167,48 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { ok: true, actions: $('Render').first().json.actions } }}",
+        "responseBody": "={{ { ok: true, actions: $('Format notes').first().json.actions } }}",
         "options": {}
       },
-      "id": "7b97e5a3-35ed-5e6a-a962-d93509756441",
-      "name": "Respond",
+      "id": "0cb7d84f-0e50-57a5-be9a-e8e7a15b0de6",
+      "name": "Return action items",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
         1200,
         300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Receive the transcript\nTakes the transcript and loads your settings.",
+        "height": 300,
+        "width": 420,
+        "color": 7
+      },
+      "id": "aa05fd85-00ee-52fb-bae0-936dbebeabed",
+      "name": "Section: Receive the transcript",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Summarise and share\nThe model extracts decisions and actions. Notes go out by email.",
+        "height": 520,
+        "width": 900,
+        "color": 7
+      },
+      "id": "5247a626-2831-5682-ac30-67c7d745c2a8",
+      "name": "Section: Summarise and share",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        140
       ]
     }
   ],
@@ -202,7 +235,7 @@
         ]
       ]
     },
-    "Webhook": {
+    "Receive transcript": {
       "main": [
         [
           {
@@ -228,14 +261,14 @@
       "main": [
         [
           {
-            "node": "Render",
+            "node": "Format notes",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Render": {
+    "Format notes": {
       "main": [
         [
           {
@@ -250,7 +283,7 @@
       "main": [
         [
           {
-            "node": "Respond",
+            "node": "Return action items",
             "type": "main",
             "index": 0
           }

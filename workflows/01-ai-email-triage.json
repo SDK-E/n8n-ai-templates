@@ -3,17 +3,18 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## AI email triage\nReads new emails from any IMAP mailbox, asks the model for a category, urgency, one-line summary and a draft reply, then emails you an alert for urgent ones.\n\n**Setup:** IMAP, SMTP and Anthropic credentials; edit **Settings**. Swap the model node for any chat model.\n\nMade by SDK Enterprises · sdk.enterprises",
-        "height": 260,
-        "width": 520
+        "content": "## AI email triage\n\n### How it works\nChecks an IMAP mailbox for new emails. For each one, the model returns a category from your list, an urgency flag, a one-line summary and a short reply draft. A structured output parser checks the answer against a JSON schema, so later nodes always get the same fields. Urgent emails trigger an alert email to you with the summary and the draft; nothing is sent to the original sender. Useful for founders and small teams who share one inbox and need to spot what can't wait.\n\n### Setup\n1. Add IMAP credentials to **New email** and SMTP credentials to **Email urgent alert**.\n2. Add an Anthropic credential to the model node, or swap it for any chat model.\n3. In **Settings**, set the alert sender and recipient, your categories and the summary language.\n4. Activate the workflow.\n\n### Customization\nRoute non-urgent emails to a sheet or your CRM from the false branch of **Urgent?**. Limits: emails longer than 6,000 characters are cut before classification, and attachments are ignored. Built for n8n 3.5 and n8n 2.50.\n\nMade by SDK Enterprises · sdk.enterprises",
+        "height": 712,
+        "width": 480,
+        "color": 1
       },
-      "id": "30bb7011-ca3f-5d4f-9338-135093a47545",
-      "name": "Read me",
+      "id": "b7482496-3c13-5ab9-8117-ecf2acf38fa3",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -40,
-        20
+        -560,
+        0
       ]
     },
     {
@@ -179,8 +180,8 @@
           "appendAttribution": false
         }
       },
-      "id": "ef730f9a-a683-53be-bf7d-9327569c37b2",
-      "name": "Alert",
+      "id": "8981360e-5241-5286-8d71-9bfe384c7180",
+      "name": "Email urgent alert",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
@@ -193,6 +194,38 @@
           "name": "SMTP account"
         }
       }
+    },
+    {
+      "parameters": {
+        "content": "## Read new email\nPicks up each new email and loads your settings.",
+        "height": 300,
+        "width": 420,
+        "color": 7
+      },
+      "id": "09ddee88-8e71-58d8-a3d2-7a42751e7061",
+      "name": "Section: Read new email",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Classify and alert\nThe model labels the email. Urgent ones reach you with a reply draft.",
+        "height": 520,
+        "width": 660,
+        "color": 7
+      },
+      "id": "8ad3ccab-0359-5a8b-bd67-cf97adc38aeb",
+      "name": "Section: Classify and alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        140
+      ]
     }
   ],
   "connections": {
@@ -255,7 +288,7 @@
       "main": [
         [
           {
-            "node": "Alert",
+            "node": "Email urgent alert",
             "type": "main",
             "index": 0
           }
